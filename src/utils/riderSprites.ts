@@ -2586,7 +2586,7 @@ export function drawSkillPixelIcon(ctx: CanvasRenderingContext2D, skill: RiderSk
   ctx.lineWidth = 1.5;
   ctx.strokeRect(3, 3, size - 6, size - 6);
   ctx.fillStyle = '#09090B';
-  ctx.font = `900 ${Math.round(size * 0.48)}px "Noto Sans JP", sans-serif`;
+  ctx.font = `900 ${Math.round(size * (skill.kanji.length >= 2 ? 0.37 : 0.48))}px "Noto Sans JP", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(skill.kanji, size / 2 + 1, size / 2 + 2);

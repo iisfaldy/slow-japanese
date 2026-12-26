@@ -1259,7 +1259,21 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
         triggerActionPrompt(sk.isExclusive ? 'exclusive' : 'skill', sk);
       };
 
-      if (/yami|やみ|闇|dark|eclipse|kegelapan/.test(text)) castSkillById('ult-darkness');
+      if (/ultimate dragon|kyuukyoku|究極/.test(text)) castSkillById('ult-ultimate-dragon');
+      else if (/susanoo|守護/.test(text)) castSkillById('ult-susanoo');
+      else if (/chidori|千鳥|lightning blade/.test(text)) castSkillById('ult-chidori');
+      else if (/magma|youken|熔拳/.test(text)) castSkillById('ult-magma-punch');
+      else if (/senjin|千刃|blade storm|thousand blade/.test(text)) castSkillById('ult-blade-storm');
+      else if (/tatsumaki|竜巻|cyclone|tornado/.test(text)) castSkillById('ult-cyclone');
+      else if (/purple|murasaki|虚紫|hollow/.test(text)) castSkillById('ult-hollow-purple');
+      else if (/shrine|fukuma|伏魔|malevolent/.test(text)) castSkillById('ult-shrine');
+      else if (/acid|dokuun|毒雲/.test(text)) castSkillById('ult-acid-cloud');
+      else if (/genjutsu|幻瞳/.test(text)) castSkillById('ult-genjutsu');
+      else if (/rasen|双螺|spiral orb/.test(text)) castSkillById('ult-twin-rasengan');
+      else if (/white dragon|hakuryuu|白龍/.test(text)) castSkillById('ult-white-dragon');
+      else if (/inferno palm|gouka|業火/.test(text)) castSkillById('ult-inferno-palm');
+      else if (/ryuki|ryuuki|龍騎|dragon kick/.test(text)) castSkillById('ult-ryuki-vent');
+      else if (/yami|やみ|闇|dark|eclipse|kegelapan/.test(text)) castSkillById('ult-darkness');
       else if (/tsuki|つき|月|moon|sabit/.test(text)) castSkillById('ult-moon');
       else if (/taiyou|たいよう|日輪|sun|matahari|solar/.test(text)) castSkillById('ult-sun');
       else if (/honoo|ほのお|炎呼|flame breath|nafas api/.test(text)) castSkillById('ult-flame-breath');

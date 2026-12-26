@@ -14,6 +14,7 @@ import {
   drawPetSprite,
   drawRiderSprite,
 } from '../utils/riderSprites';
+import { renderExtraOverdriveScene } from './overdriveScenesExtra';
 
 export const CUTSCENE_DURATION_MS = 4000;
 
@@ -293,6 +294,20 @@ const SKY_THEMES: Record<UltimateKind, [string, string, string]> = {
   darkness: ['#07030F', '#200B38', '#05020A'],
   quirk: ['#03170E', '#0B3F26', '#02120B'],
   ice: ['#041521', '#0F3D57', '#03111A'],
+  ryuki_vent: ['#1A0303', '#5E0C0C', '#140202'],
+  inferno_palm: ['#1C0601', '#6B2103', '#140401'],
+  white_dragon: ['#040B1F', '#163570', '#020714'],
+  twin_rasengan: ['#031224', '#0C4A6E', '#020C18'],
+  genjutsu: ['#1E0205', '#4D070E', '#120103'],
+  acid_cloud: ['#12051F', '#3B0A59', '#0B0314'],
+  shrine: ['#180204', '#4A080D', '#0D0102'],
+  hollow_purple: ['#080316', '#2D0D5C', '#05020E'],
+  cyclone: ['#041614', '#0D4F49', '#020E0D'],
+  blade_storm: ['#04121A', '#0E3F54', '#020B10'],
+  magma_punch: ['#1A0502', '#5E1506', '#120301'],
+  chidori: ['#030C24', '#0E317D', '#020716'],
+  susanoo: ['#0D041C', '#341166', '#080212'],
+  ultimate_dragon: ['#030A1C', '#173A85', '#020612'],
 };
 
 export interface FinalVentCutsceneProps {
@@ -479,10 +494,29 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
       else {
         const u = (t - 1.0) / 3.0; // normalized 0..1 across Acts 2–4
 
+        // Check the 14 new anime & tokusatsu Overdrive cutscenes first!
+        const handledExtra = renderExtraOverdriveScene({
+          ctx,
+          kind,
+          u,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+          debris,
+        });
+
         // =================================================================
         // 1. KAME ENERGY WAVE (Dragon Ball Ranged Giant Beam!)
         // =================================================================
-        if (kind === 'kamehame') {
+        if (handledExtra) {
+          // rendered cleanly by overdriveScenesExtra.ts
+        } else if (kind === 'kamehame') {
           const heroX = 68;
           const enemyX = 304;
           drawSpeedStreaks(ctx, t, '#0284C7', '#7DD3FC', u < 0.34 ? 140 : 880, u < 0.34 ? 14 : 36);
@@ -872,10 +906,32 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
             ctx.restore();
             drawDebrisBurst(ctx, sunX, GROUND_Y - 22, sp, debris);
           }
+          // Blazing 日輪 Solar Halo Kanji prominently stamped in the Sun!
+          ctx.save();
+          ctx.globalAlpha = 0.78 + Math.sin(t * 14) * 0.14;
+          ctx.fillStyle = '#7C2D12';
+          ctx.font = 'bold 54px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('日輪', sunX + 2, sunY + 2);
+          ctx.fillStyle = '#FEF9C3';
+          ctx.fillText('日輪', sunX, sunY);
+          ctx.restore();
+
+          // Giant background 日輪 emblem behind the rider too!
+          ctx.save();
+          ctx.globalAlpha = 0.24;
+          ctx.fillStyle = '#FACC15';
+          ctx.font = 'bold 92px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('日輪', CW * 0.34, 96);
+          ctx.restore();
+
           ctx.fillStyle = '#FEF9C3';
           ctx.font = 'bold 13px "Silkscreen", monospace';
           ctx.textAlign = 'center';
-          ctx.fillText('SOLAR HALO!!', CW / 2, 38);
+          ctx.fillText('日輪 SOLAR HALO!!', CW / 2, 38);
         }
 
         // =================================================================
