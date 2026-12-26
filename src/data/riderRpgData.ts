@@ -86,11 +86,46 @@ export interface RpgItem {
   regionHint: string;
 }
 
+export type ArmorStyle =
+  | 'rider'
+  | 'leather'
+  | 'chainmail'
+  | 'knight_plate'
+  | 'paladin_cobalt'
+  | 'mage_coat'
+  | 'cleric_white'
+  | 'shadow_hood'
+  | 'samurai_red'
+  | 'kitsune_robe';
+
+export type WeaponStyle =
+  | 'fist'
+  | 'sword_1h'
+  | 'dual'
+  | 'greatsword_2h'
+  | 'ganjang_flame'
+  | 'cursed_eye';
+
+export type DragonVariant = 'cosmic' | 'cute' | 'castle' | 'horned' | 'wyvern' | 'frost';
+export type HornStyle = 'twin_curved' | 'crown_tall' | 'stubby' | 'spiked';
+
+export type PetSpecies =
+  | 'shiba'
+  | 'tabby'
+  | 'golden'
+  | 'poodle'
+  | 'blue_cat'
+  | 'pug'
+  | 'terrier'
+  | 'brown_pup'
+  | 'mini_drake';
+
 export interface RiderSkin {
   id: string;
   name: string;
   subtitle: string;
   unlockHint: string;
+  armorStyle?: ArmorStyle;
   requiredStageCleared: number;
   requiredKanaBoth?: boolean;
   requiredN5Complete?: boolean;
@@ -122,6 +157,9 @@ export interface RiderWeapon {
   id: string;
   name: string;
   mode: 'fist' | 'hiragana' | 'katakana' | 'bait_dual' | 'dual' | 'thunder';
+  weaponStyle?: WeaponStyle;
+  isTwoHanded?: boolean;
+  supportsModes?: boolean;
   source: 'starter' | 'trial' | 'course' | 'forge';
   rarity: ItemRarity;
   subtitle: string;
@@ -135,6 +173,39 @@ export interface RiderWeapon {
   critBonus: number;
   bladeLeftColor: string;
   bladeRightColor: string;
+}
+
+export interface RiderShield {
+  id: string;
+  name: string;
+  jpName: string;
+  rarity: ItemRarity;
+  subtitle: string;
+  blockPct: number; // e.g. 0.12 = 12% incoming damage reduction
+  bonusHp: number;
+  primaryColor: string;
+  trimColor: string;
+  emblemColor: string;
+  shape: 'none' | 'buckler' | 'kite' | 'tower' | 'rune';
+}
+
+export interface RiderPet {
+  id: string;
+  name: string;
+  jpName: string;
+  species: PetSpecies;
+  rarity: ItemRarity;
+  perkLabel: string;
+  subtitle: string;
+  healPerTurn: number;
+  healOnCorrect: number;
+  critBonus: number;
+  blockBonus: number;
+  gaugeBonus: number;
+  atkBonus: number;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
 }
 
 export interface RiderSkill {
@@ -178,6 +249,8 @@ export interface MonsterSpecies {
   secondaryColor: string;
   accentColor: string;
   badgeChar?: string;
+  dragonVariant?: DragonVariant;
+  hornStyle?: HornStyle;
   lore: string;
   guaranteedDropId?: string;
 }
@@ -243,6 +316,9 @@ export interface RpgSaveData {
   areaWaveProgress: Record<number, number>;
   equippedSkinId: string;
   equippedWeaponId: string;
+  equippedShieldId: string;
+  equippedPetId: string;
+  eyeSwordMode: 0 | 1 | 2;
   equippedAuraId: AuraId;
   unlockedTrialDual: boolean;
   craftedWeapons: string[];
@@ -263,8 +339,11 @@ export const DEFAULT_RPG_SAVE: RpgSaveData = {
   gold: 40,
   clearedStages: [],
   areaWaveProgress: {},
-  equippedSkinId: 'flash-base',
-  equippedWeaponId: 'starter-fist',
+  equippedSkinId: 'paladin-cobalt',
+  equippedWeaponId: 'cursed-eye-sword',
+  equippedShieldId: 'shield-paladin',
+  equippedPetId: 'pet-shiba',
+  eyeSwordMode: 1,
   equippedAuraId: 'aura-yellow',
   unlockedTrialDual: false,
   craftedWeapons: [],
@@ -454,14 +533,224 @@ export const RIDER_SKINS: RiderSkin[] = [
     },
   },
   {
+    id: 'paladin-cobalt',
+    name: 'Paladin Plate',
+    subtitle: 'Silver-blue knight armor with gold pauldrons & tower-shield poise.',
+    unlockHint: 'Playable now',
+    armorStyle: 'paladin_cobalt',
+    requiredStageCleared: 0,
+    bonusHp: 55,
+    bonusAtk: 16,
+    palette: {
+      armorMain: '#93C5FD',
+      armorShade: '#1D4ED8',
+      armorHighlight: '#F8FAFC',
+      suitDark: '#1E293B',
+      suitStripe: '#FACC15',
+      whiteTrim: '#E2E8F0',
+      visor: '#FACC15',
+      visorGlow: '#FEF08A',
+      scarf: '#3B82F6',
+      scarfShade: '#1E3A8A',
+      beltBand: '#EAB308',
+    },
+  },
+  {
+    id: 'knight-steel',
+    name: 'Silver Knight',
+    subtitle: 'Crisp full-plate steel helm & tabard ready for sword-and-shield duels.',
+    unlockHint: 'Playable now',
+    armorStyle: 'knight_plate',
+    requiredStageCleared: 0,
+    bonusHp: 48,
+    bonusAtk: 14,
+    palette: {
+      armorMain: '#CBD5E1',
+      armorShade: '#475569',
+      armorHighlight: '#FFFFFF',
+      suitDark: '#1E293B',
+      suitStripe: '#F59E0B',
+      whiteTrim: '#F1F5F9',
+      visor: '#0EA5E9',
+      visorGlow: '#BAE6FD',
+      scarf: '#64748B',
+      scarfShade: '#334155',
+      beltBand: '#D97706',
+    },
+  },
+  {
+    id: 'leather-ranger',
+    name: 'Ranger Leather',
+    subtitle: 'Rugged fur-lined brown leather vest with cross-strap belt.',
+    unlockHint: 'Playable now',
+    armorStyle: 'leather',
+    requiredStageCleared: 0,
+    bonusHp: 22,
+    bonusAtk: 10,
+    palette: {
+      armorMain: '#92400E',
+      armorShade: '#451A03',
+      armorHighlight: '#FDE68A',
+      suitDark: '#292524',
+      suitStripe: '#D6D3D1',
+      whiteTrim: '#FEF3C7',
+      visor: '#4ADE80',
+      visorGlow: '#DCFCE7',
+      scarf: '#B45309',
+      scarfShade: '#78350F',
+      beltBand: '#EAB308',
+    },
+  },
+  {
+    id: 'chainmail-guard',
+    name: 'Chainmail Guard',
+    subtitle: 'Woven steel rings buckled tight over agile scouting tunics.',
+    unlockHint: 'Playable now',
+    armorStyle: 'chainmail',
+    requiredStageCleared: 0,
+    bonusHp: 30,
+    bonusAtk: 12,
+    palette: {
+      armorMain: '#94A3B8',
+      armorShade: '#334155',
+      armorHighlight: '#E2E8F0',
+      suitDark: '#18181B',
+      suitStripe: '#A1A1AA',
+      whiteTrim: '#F4F4F5',
+      visor: '#F59E0B',
+      visorGlow: '#FDE68A',
+      scarf: '#78716C',
+      scarfShade: '#44403C',
+      beltBand: '#78350F',
+    },
+  },
+  {
+    id: 'samurai-crimson',
+    name: 'Crimson Samurai',
+    subtitle: 'Lacquered red-gold lamellar armor & horned kabuto crest.',
+    unlockHint: 'Playable now',
+    armorStyle: 'samurai_red',
+    requiredStageCleared: 0,
+    bonusHp: 62,
+    bonusAtk: 24,
+    palette: {
+      armorMain: '#DC2626',
+      armorShade: '#7F1D1D',
+      armorHighlight: '#FACC15',
+      suitDark: '#1C1917',
+      suitStripe: '#FDE047',
+      whiteTrim: '#FEF3C7',
+      visor: '#FACC15',
+      visorGlow: '#FFFFFF',
+      scarf: '#B91C1C',
+      scarfShade: '#450A0A',
+      beltBand: '#FACC15',
+      aura: '#FB923C',
+    },
+  },
+  {
+    id: 'shadow-hood',
+    name: 'Blood Hood',
+    subtitle: 'Obsidian hooded cloak trimmed in crimson & forged gold.',
+    unlockHint: 'Playable now',
+    armorStyle: 'shadow_hood',
+    requiredStageCleared: 0,
+    bonusHp: 50,
+    bonusAtk: 28,
+    palette: {
+      armorMain: '#27272A',
+      armorShade: '#09090B',
+      armorHighlight: '#EF4444',
+      suitDark: '#09090B',
+      suitStripe: '#DC2626',
+      whiteTrim: '#FACC15',
+      visor: '#EF4444',
+      visorGlow: '#FCA5A5',
+      scarf: '#DC2626',
+      scarfShade: '#450A0A',
+      beltBand: '#DC2626',
+      aura: '#9333EA',
+    },
+  },
+  {
+    id: 'mage-arcane',
+    name: 'Arcane Battlemage',
+    subtitle: 'Sapphire rune-woven longcoat stitched for high-speed casts.',
+    unlockHint: 'Playable now',
+    armorStyle: 'mage_coat',
+    requiredStageCleared: 0,
+    bonusHp: 38,
+    bonusAtk: 25,
+    palette: {
+      armorMain: '#2563EB',
+      armorShade: '#1E3A8A',
+      armorHighlight: '#67E8F9',
+      suitDark: '#0F172A',
+      suitStripe: '#93C5FD',
+      whiteTrim: '#E0F2FE',
+      visor: '#38BDF8',
+      visorGlow: '#FFFFFF',
+      scarf: '#1D4ED8',
+      scarfShade: '#172554',
+      beltBand: '#0EA5E9',
+    },
+  },
+  {
+    id: 'cleric-dawn',
+    name: 'Dawn Cleric',
+    subtitle: 'Radiant ivory & teal sanctuary robe blessed with healing grace.',
+    unlockHint: 'Playable now',
+    armorStyle: 'cleric_white',
+    requiredStageCleared: 0,
+    bonusHp: 72,
+    bonusAtk: 14,
+    palette: {
+      armorMain: '#E0F2FE',
+      armorShade: '#0284C7',
+      armorHighlight: '#FFFFFF',
+      suitDark: '#1E3A8A',
+      suitStripe: '#2DD4BF',
+      whiteTrim: '#FFFFFF',
+      visor: '#2DD4BF',
+      visorGlow: '#CCFBF1',
+      scarf: '#38BDF8',
+      scarfShade: '#0369A1',
+      beltBand: '#B45309',
+    },
+  },
+  {
+    id: 'kitsune-mystic',
+    name: 'Kitsune Mask',
+    subtitle: 'Spirit shrine fox mask paired with flowing crimson-gold robes.',
+    unlockHint: 'Playable now',
+    armorStyle: 'kitsune_robe',
+    requiredStageCleared: 0,
+    bonusHp: 46,
+    bonusAtk: 26,
+    palette: {
+      armorMain: '#F1F5F9',
+      armorShade: '#94A3B8',
+      armorHighlight: '#FFFFFF',
+      suitDark: '#7F1D1D',
+      suitStripe: '#FACC15',
+      whiteTrim: '#FFFFFF',
+      visor: '#EF4444',
+      visorGlow: '#FECACA',
+      scarf: '#DC2626',
+      scarfShade: '#7F1D1D',
+      beltBand: '#FACC15',
+    },
+  },
+  {
     id: 'overdrive-gold',
     name: 'Overdrive Gold',
     subtitle: 'Radiant gold-white exclusive form of a true JLPT challenger.',
-    unlockHint: 'Complete N5 + Take JLPT Exam (or Clear N1 Lv.135)',
+    unlockHint: 'Playable now',
+    armorStyle: 'rider',
     requiredStageCleared: 135,
     requiredExamTaken: true,
-    bonusHp: 180,
-    bonusAtk: 56,
+    bonusHp: 120,
+    bonusAtk: 42,
     palette: {
       armorMain: '#FDE047',
       armorShade: '#B45309',
@@ -484,9 +773,69 @@ export const RIDER_SKINS: RiderSkin[] = [
 // ---------------------------------------------------------------------------
 export const RIDER_WEAPONS: RiderWeapon[] = [
   {
+    id: 'cursed-eye-sword',
+    name: 'Cursed Eye Blade',
+    mode: 'thunder',
+    weaponStyle: 'cursed_eye',
+    supportsModes: true,
+    source: 'starter',
+    rarity: 'legendary',
+    subtitle: '3 Modes: Dormant, Violet Aura, & Extra Aura (clears N5 boss for full storm!).',
+    unlockHint: 'Extra Aura unlocks after N5 Boss (Lv.35)',
+    atkBonus: 44,
+    critBonus: 0.24,
+    bladeLeftColor: '#9333EA',
+    bladeRightColor: '#EF4444',
+  },
+  {
+    id: 'ganjang-flame',
+    name: 'Ganjang (干将)',
+    mode: 'hiragana',
+    weaponStyle: 'ganjang_flame',
+    source: 'starter',
+    rarity: 'epic',
+    subtitle: 'Animated fiery flame sword imbued with living embers! Inspired by Life in Adventure.',
+    unlockHint: 'Playable now',
+    atkBonus: 38,
+    critBonus: 0.22,
+    bladeLeftColor: '#F97316',
+    bladeRightColor: '#FEF08A',
+  },
+  {
+    id: 'gear-greatsword-2h',
+    name: 'Chrono Gear 2H',
+    mode: 'katakana',
+    weaponStyle: 'greatsword_2h',
+    isTwoHanded: true,
+    source: 'starter',
+    rarity: 'epic',
+    subtitle: 'Massive 2-handed emerald gear greatsword! Heavy enough to require both hands.',
+    unlockHint: '2-Handed (stows shield)',
+    atkBonus: 54,
+    critBonus: 0.2,
+    bladeLeftColor: '#10B981',
+    bladeRightColor: '#6EE7B7',
+  },
+  {
+    id: 'dragon-claymore-2h',
+    name: 'Dragonbone 2H',
+    mode: 'hiragana',
+    weaponStyle: 'greatsword_2h',
+    isTwoHanded: true,
+    source: 'starter',
+    rarity: 'legendary',
+    subtitle: 'Colossal 2-handed crimson greatsword built to cleave giant dragons.',
+    unlockHint: '2-Handed (stows shield)',
+    atkBonus: 62,
+    critBonus: 0.22,
+    bladeLeftColor: '#DC2626',
+    bladeRightColor: '#FDE047',
+  },
+  {
     id: 'starter-fist',
     name: 'Basic Knuckles',
     mode: 'fist',
+    weaponStyle: 'fist',
     source: 'starter',
     rarity: 'common',
     subtitle: 'Plain padded training gloves. Everyone starts at zero!',
@@ -733,6 +1082,266 @@ export function getUpgradeCost(_weaponId: string, currentPlus: number): ForgeRec
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// SHIELDS (Paired with 1H Swords; automatically stowed for 2H Greatswords!)
+// ---------------------------------------------------------------------------
+export const RIDER_SHIELDS: RiderShield[] = [
+  {
+    id: 'shield-paladin',
+    name: 'Paladin Tower Shield',
+    jpName: '聖騎士の大盾',
+    rarity: 'epic',
+    subtitle: 'Silver-gold tower shield inspired by the Royal Guard.',
+    blockPct: 0.2,
+    bonusHp: 35,
+    primaryColor: '#CBD5E1',
+    trimColor: '#EAB308',
+    emblemColor: '#3B82F6',
+    shape: 'tower',
+  },
+  {
+    id: 'shield-wood',
+    name: 'Oak Buckler',
+    jpName: '木の丸盾',
+    rarity: 'common',
+    subtitle: 'Light handy wooden shield for quick parries.',
+    blockPct: 0.08,
+    bonusHp: 12,
+    primaryColor: '#92400E',
+    trimColor: '#94A3B8',
+    emblemColor: '#FDE68A',
+    shape: 'buckler',
+  },
+  {
+    id: 'shield-iron',
+    name: 'Steel Kite Shield',
+    jpName: '鋼のカイト盾',
+    rarity: 'uncommon',
+    subtitle: 'Dependable steel crest forged for frontline duels.',
+    blockPct: 0.14,
+    bonusHp: 22,
+    primaryColor: '#64748B',
+    trimColor: '#E2E8F0',
+    emblemColor: '#38BDF8',
+    shape: 'kite',
+  },
+  {
+    id: 'shield-dragon',
+    name: 'Crimson Dragon Ward',
+    jpName: '紅竜の盾',
+    rarity: 'rare',
+    subtitle: 'Fire-resistant scale kite shield that shrugs off breath blasts.',
+    blockPct: 0.22,
+    bonusHp: 42,
+    primaryColor: '#B91C1C',
+    trimColor: '#FACC15',
+    emblemColor: '#FEF08A',
+    shape: 'kite',
+  },
+  {
+    id: 'shield-emerald',
+    name: 'Emerald Rune Aegis',
+    jpName: '翠紋の盾',
+    rarity: 'rare',
+    subtitle: 'Etched jade barrier pulsing with wind-speed wards.',
+    blockPct: 0.19,
+    bonusHp: 38,
+    primaryColor: '#059669',
+    trimColor: '#A7F3D0',
+    emblemColor: '#34D399',
+    shape: 'rune',
+  },
+  {
+    id: 'shield-solar',
+    name: 'Solar Bulwark',
+    jpName: '太陽の大盾',
+    rarity: 'legendary',
+    subtitle: 'Blazing golden tower shield forged for N1 bosses.',
+    blockPct: 0.26,
+    bonusHp: 60,
+    primaryColor: '#EAB308',
+    trimColor: '#FFFFFF',
+    emblemColor: '#EF4444',
+    shape: 'tower',
+  },
+  {
+    id: 'shield-void',
+    name: 'Obsidian Void Aegis',
+    jpName: '黒曜の邪盾',
+    rarity: 'legendary',
+    subtitle: 'Dark purple rune barrier humming alongside the Cursed Eye Blade.',
+    blockPct: 0.25,
+    bonusHp: 52,
+    primaryColor: '#581C87',
+    trimColor: '#C084FC',
+    emblemColor: '#EF4444',
+    shape: 'rune',
+  },
+  {
+    id: 'shield-none',
+    name: 'No Shield',
+    jpName: '盾なし',
+    rarity: 'common',
+    subtitle: 'Fight unencumbered with bare off-hand.',
+    blockPct: 0,
+    bonusHp: 0,
+    primaryColor: '#52525B',
+    trimColor: '#A1A1AA',
+    emblemColor: '#71717A',
+    shape: 'none',
+  },
+];
+
+// ---------------------------------------------------------------------------
+// CUTE PIXEL PETS (Auto-Heal, Block, Crit & Gauge Companions!)
+// ---------------------------------------------------------------------------
+export const RIDER_PETS: RiderPet[] = [
+  {
+    id: 'pet-shiba',
+    name: 'Mochi Pup',
+    jpName: '柴犬モチ',
+    species: 'shiba',
+    rarity: 'rare',
+    perkLabel: 'Auto-Heal +5 HP / turn',
+    subtitle: 'Cheerful pixel pup that licks your wounds for +5 HP every turn!',
+    healPerTurn: 5,
+    healOnCorrect: 0,
+    critBonus: 0.04,
+    blockBonus: 0,
+    gaugeBonus: 2,
+    atkBonus: 0,
+    primaryColor: '#E2E8F0',
+    secondaryColor: '#94A3B8',
+    accentColor: '#EF4444',
+  },
+  {
+    id: 'pet-tabby',
+    name: 'Mikan Cat',
+    jpName: '茶トラみかん',
+    species: 'tabby',
+    rarity: 'rare',
+    perkLabel: 'Heal +7 HP on correct',
+    subtitle: 'Sunny orange kitty that purrs +7 HP every time you nail a Japanese prompt.',
+    healPerTurn: 2,
+    healOnCorrect: 7,
+    critBonus: 0.06,
+    blockBonus: 0,
+    gaugeBonus: 0,
+    atkBonus: 2,
+    primaryColor: '#EA580C',
+    secondaryColor: '#FDBA74',
+    accentColor: '#DC2626',
+  },
+  {
+    id: 'pet-golden',
+    name: 'Kibo Golden',
+    jpName: '黄金ワンコ',
+    species: 'golden',
+    rarity: 'epic',
+    perkLabel: 'Auto-Heal +8 HP / turn',
+    subtitle: 'Loyal golden retriever radiating cozy warmth for strong sustain.',
+    healPerTurn: 8,
+    healOnCorrect: 0,
+    critBonus: 0.03,
+    blockBonus: 0.05,
+    gaugeBonus: 4,
+    atkBonus: 0,
+    primaryColor: '#FACC15',
+    secondaryColor: '#F97316',
+    accentColor: '#78350F',
+  },
+  {
+    id: 'pet-blue-cat',
+    name: 'Sora Kitty',
+    jpName: 'そらネコ',
+    species: 'blue_cat',
+    rarity: 'rare',
+    perkLabel: '+12% Crit · +5 Gauge',
+    subtitle: 'Calm silver-blue cat that sharpens your reading reflexes.',
+    healPerTurn: 3,
+    healOnCorrect: 0,
+    critBonus: 0.12,
+    blockBonus: 0,
+    gaugeBonus: 5,
+    atkBonus: 4,
+    primaryColor: '#CBD5E1',
+    secondaryColor: '#94A3B8',
+    accentColor: '#38BDF8',
+  },
+  {
+    id: 'pet-pug',
+    name: 'Bubu Pug',
+    jpName: 'パグのぶぶ',
+    species: 'pug',
+    rarity: 'uncommon',
+    perkLabel: '+10% Block · +4 HP/turn',
+    subtitle: 'Round brave pug that stubbornly intercepts stray hits.',
+    healPerTurn: 4,
+    healOnCorrect: 0,
+    critBonus: 0,
+    blockBonus: 0.1,
+    gaugeBonus: 2,
+    atkBonus: 0,
+    primaryColor: '#E7D5C0',
+    secondaryColor: '#9A7B5C',
+    accentColor: '#F97316',
+  },
+  {
+    id: 'pet-poodle',
+    name: 'Latte Pup',
+    jpName: 'ラテプードル',
+    species: 'poodle',
+    rarity: 'uncommon',
+    perkLabel: 'Heal +6 HP/turn · +3 ATK',
+    subtitle: 'Fluffy cream pup sporting a crisp red bow.',
+    healPerTurn: 6,
+    healOnCorrect: 3,
+    critBonus: 0.02,
+    blockBonus: 0.02,
+    gaugeBonus: 2,
+    atkBonus: 3,
+    primaryColor: '#F5E6D3',
+    secondaryColor: '#D6BFA8',
+    accentColor: '#DC2626',
+  },
+  {
+    id: 'pet-terrier',
+    name: 'Choco Hound',
+    jpName: 'チョコ犬',
+    species: 'terrier',
+    rarity: 'rare',
+    perkLabel: '+10 ATK · +6% Crit',
+    subtitle: 'Tough spiked-collar terrier built for fierce boss raids.',
+    healPerTurn: 2,
+    healOnCorrect: 2,
+    critBonus: 0.06,
+    blockBonus: 0.04,
+    gaugeBonus: 3,
+    atkBonus: 10,
+    primaryColor: '#9C7E66',
+    secondaryColor: '#5C4433',
+    accentColor: '#18181B',
+  },
+  {
+    id: 'pet-mini-drake',
+    name: 'Ember Hatchling',
+    jpName: 'ちび火竜',
+    species: 'mini_drake',
+    rarity: 'legendary',
+    perkLabel: '+6 HP/turn · +8 ATK · +6 Gauge',
+    subtitle: 'Tiny adorable pixel dragon cheering on your Overdrive combo!',
+    healPerTurn: 6,
+    healOnCorrect: 5,
+    critBonus: 0.08,
+    blockBonus: 0.06,
+    gaugeBonus: 6,
+    atkBonus: 8,
+    primaryColor: '#F97316',
+    secondaryColor: '#FED7AA',
+    accentColor: '#FACC15',
+  },
+];
 
 // ---------------------------------------------------------------------------
 // SKILLS (Voice-activatable via Speech Recognition!)
@@ -1445,13 +2054,32 @@ RAW_ISLANDS.forEach((raw, idx) => {
     dropId: raw.drop,
   });
 
-  // 4 distinct normal monsters per island (108 normal species!)
+  // 4 distinct normal monsters per island (108 normal species!) with 4+ Dragon archetypes!
+  const DRAGON_VARIANTS: DragonVariant[] = ['cosmic', 'cute', 'castle', 'horned', 'wyvern', 'frost'];
+  const HORN_STYLES: HornStyle[] = ['twin_curved', 'crown_tall', 'stubby', 'spiked'];
+  const DRAGON_PALETTES: { pri: string; sec: string; acc: string }[] = [
+    { pri: '#6D28D9', sec: '#312E81', acc: '#FDE047' }, // Cosmic Purple-Gold
+    { pri: '#EA580C', sec: '#7C2D12', acc: '#FED7AA' }, // Cute Ember Orange
+    { pri: '#65A30D', sec: '#9D174D', acc: '#F59E0B' }, // Castle Green / Rose-wing
+    { pri: '#DC2626', sec: '#7F1D1D', acc: '#FACC15' }, // Crimson Horned Fire
+    { pri: '#0D9488', sec: '#581C87', acc: '#FDE68A' }, // Teal-Purple Wyvern
+    { pri: '#3B82F6', sec: '#9A3412', acc: '#FDBA74' }, // Frost Sunset-wing
+  ];
+
   for (let s = 0; s < 4; s++) {
-    const arch = MOB_ARCHETYPES[(islandId * 2 + s * 3) % MOB_ARCHETYPES.length];
+    // Guarantee dragons appear richly across every tier (especially slot 3)!
+    const baseArch = MOB_ARCHETYPES[(islandId * 2 + s * 3) % MOB_ARCHETYPES.length];
+    const arch = s === 3 && islandId % 2 === 0 ? MOB_ARCHETYPES[11] : baseArch;
+    const isDragon = arch.kind === 'dragon';
+    const dIdx = (islandId + s) % DRAGON_VARIANTS.length;
+    const dPal = DRAGON_PALETTES[dIdx];
+    const dVar = DRAGON_VARIANTS[dIdx];
     GENERATED_MOBS.push({
       id: `mob-i${islandId}-${s}`,
       kind: arch.kind,
-      name: `${raw.name.split(' ')[0]} ${arch.en}`,
+      name: isDragon
+        ? `${dVar.charAt(0).toUpperCase() + dVar.slice(1)} Drake`
+        : `${raw.name.split(' ')[0]} ${arch.en}`,
       jpName: `${raw.jp[0]}${arch.jp}`,
       romaji: `${raw.tier.toLowerCase()} ${arch.rom}`,
       meaning: `${raw.tier} ${arch.en}`,
@@ -1462,19 +2090,28 @@ RAW_ISLANDS.forEach((raw, idx) => {
       hpBase: Math.round(28 + islandId * 9 + s * 5),
       atkBase: Math.round(5 + islandId * 1.45),
       weakness: arch.weak,
-      primaryColor: s % 2 === 0 ? tp.land : tp.skyTop,
-      secondaryColor: tp.stroke,
-      accentColor: '#FFD21E',
+      primaryColor: isDragon ? dPal.pri : s % 2 === 0 ? tp.land : tp.skyTop,
+      secondaryColor: isDragon ? dPal.sec : tp.stroke,
+      accentColor: isDragon ? dPal.acc : '#FFD21E',
       badgeChar: raw.jp[0],
+      ...(isDragon
+        ? {
+            dragonVariant: dVar,
+            hornStyle: HORN_STYLES[(islandId + s) % HORN_STYLES.length],
+          }
+        : {}),
       lore: `Native ${arch.en.toLowerCase()} guarding ${raw.name} (${raw.tier}).`,
     });
   }
 
-  // 1 iconic Boss per Island (27 bosses!)
+  // 1 iconic Boss per Island (27 bosses!) — big Dragon Sovereign bosses with unique color/horn mixes!
   const bossId = `boss-i${islandId}`;
+  const isBossDragon = raw.bossKind === 'dragon' || islandId % 5 === 0;
+  const bdIdx = islandId % DRAGON_VARIANTS.length;
+  const bdPal = DRAGON_PALETTES[bdIdx];
   GENERATED_BOSSES.push({
     id: bossId,
-    kind: raw.bossKind,
+    kind: raw.bossKind === 'shogun' ? 'shogun' : isBossDragon ? 'dragon' : raw.bossKind,
     name: raw.bossName,
     jpName: raw.bossJp,
     romaji: raw.bossRomaji,
@@ -1487,10 +2124,16 @@ RAW_ISLANDS.forEach((raw, idx) => {
     hpBase: Math.round(240 + islandId * 48),
     atkBase: Math.round(10 + islandId * 2.2),
     weakness: raw.weak,
-    primaryColor: tp.land,
-    secondaryColor: tp.stroke,
-    accentColor: '#FFD21E',
+    primaryColor: isBossDragon ? bdPal.pri : tp.land,
+    secondaryColor: isBossDragon ? bdPal.sec : tp.stroke,
+    accentColor: isBossDragon ? bdPal.acc : '#FFD21E',
     badgeChar: raw.bossJp[0],
+    ...(isBossDragon
+      ? {
+          dragonVariant: DRAGON_VARIANTS[bdIdx],
+          hornStyle: HORN_STYLES[(islandId * 3) % HORN_STYLES.length],
+        }
+      : {}),
     lore: `Sovereign boss of ${raw.name} (${raw.tier}). Drops ${ITEM_BY_ID[raw.drop]?.name || 'rare relics'}.`,
     guaranteedDropId: raw.drop,
   });
@@ -1680,6 +2323,18 @@ export function loadRpgSave(): RpgSaveData {
     return {
       ...DEFAULT_RPG_SAVE,
       ...parsed,
+      equippedShieldId:
+        typeof parsed.equippedShieldId === 'string'
+          ? parsed.equippedShieldId
+          : DEFAULT_RPG_SAVE.equippedShieldId,
+      equippedPetId:
+        typeof parsed.equippedPetId === 'string'
+          ? parsed.equippedPetId
+          : DEFAULT_RPG_SAVE.equippedPetId,
+      eyeSwordMode:
+        parsed.eyeSwordMode === 0 || parsed.eyeSwordMode === 1 || parsed.eyeSwordMode === 2
+          ? parsed.eyeSwordMode
+          : DEFAULT_RPG_SAVE.eyeSwordMode,
       clearedStages: Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [],
       areaWaveProgress:
         parsed.areaWaveProgress && typeof parsed.areaWaveProgress === 'object'
