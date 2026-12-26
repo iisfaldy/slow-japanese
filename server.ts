@@ -1485,6 +1485,7 @@ async function startServer() {
 - romaji: simple romaji
 - meaning: concise English meaning (1-3 words)
 - jlpt: closest level ("N5", "N4", "N3", "N2", or "N1")
+- emoji: single best Unicode emoji visually representing this object or concept (always pick the closest clear emoji, e.g. 👨, 👜, 🎩, 🗄️, ☕, 📱, 🪟)
 - exampleJa: short natural Japanese sentence using this word (under 18 chars)
 - exampleEn: short English translation
 - box: tight bounding box normalized to 0..1000 integers { ymin, xmin, ymax, xmax }
@@ -1504,7 +1505,7 @@ Avoid overlapping duplicates. Only label objects that are clearly visible.`;
           },
         ],
         system_instruction:
-          'You are a real-time Augmented Reality Japanese tutor. Detect objects accurately with tight normalized bounding boxes (0 to 1000) and respond strictly in valid JSON.',
+          'You are a real-time Augmented Reality Japanese tutor. Detect objects accurately with tight normalized bounding boxes (0 to 1000), include one matching emoji per object, and respond strictly in valid JSON.',
         generation_config: {
           thinking_level: 'minimal',
         },
@@ -1524,6 +1525,7 @@ Avoid overlapping duplicates. Only label objects that are clearly visible.`;
                     romaji: { type: 'string' },
                     meaning: { type: 'string' },
                     jlpt: { type: 'string' },
+                    emoji: { type: 'string' },
                     exampleJa: { type: 'string' },
                     exampleEn: { type: 'string' },
                     box: {
@@ -1537,7 +1539,7 @@ Avoid overlapping duplicates. Only label objects that are clearly visible.`;
                       required: ['ymin', 'xmin', 'ymax', 'xmax'],
                     },
                   },
-                  required: ['kanji', 'reading', 'romaji', 'meaning', 'jlpt', 'exampleJa', 'exampleEn', 'box'],
+                  required: ['kanji', 'reading', 'romaji', 'meaning', 'jlpt', 'emoji', 'exampleJa', 'exampleEn', 'box'],
                 },
               },
               sceneSummaryJa: { type: 'string' },
@@ -1567,6 +1569,7 @@ Avoid overlapping duplicates. Only label objects that are clearly visible.`;
             jlpt: ['N5', 'N4', 'N3', 'N2', 'N1'].includes(String(it?.jlpt))
               ? String(it.jlpt)
               : 'N5',
+            emoji: String(it?.emoji || '').trim(),
             exampleJa: String(it?.exampleJa || '').trim(),
             exampleEn: String(it?.exampleEn || '').trim(),
             box: {
@@ -1592,6 +1595,72 @@ Avoid overlapping duplicates. Only label objects that are clearly visible.`;
         ? 'Gemini quota reached for a moment — wait a few seconds and tap Scan again.'
         : msg;
       res.status(status).json({ error: userMsg });
+    }
+  });
+
+  // 8d. Free Gemini Emoji Matcher for Saved AR Vocabulary
+  app.post('/api/ai/ar-emoji', async (req, res) => {
+    try {
+      const rawWords = Array.isArray(req.body?.words) ? req.body.words : [];
+      const words = rawWords
+        .slice(0, 40)
+        .map((w: any) => ({
+          kanji: String(w?.kanji || '').trim(),
+          meaning: String(w?.meaning || '').trim(),
+        }))
+        .filter((w: { kanji: string; meaning: string }) => w.kanji.length > 0);
+
+      if (words.length === 0) {
+        return res.json({ emojis: {} });
+      }
+
+      const ai = getGeminiClient();
+      const wordList = words.map((w: { kanji: string; meaning: string }) => `- ${w.kanji}: ${w.meaning}`).join('\n');
+      const interaction = await ai.interactions.create({
+        model: 'gemini-3.5-flash-lite',
+        input: `For each Japanese vocabulary item below, return the single best, most recognizable Unicode emoji that visually represents it for flashcard memorization. Always return exactly ONE emoji per item (never empty, no text). For objects without an exact emoji, choose the closest visual metaphor (e.g., cupboard -> 🗄️, curtain -> 🪟, prayer mat -> 🕌, wall -> 🧱, shelf -> 📚, blanket -> 🛏️).\n\n${wordList}`,
+        system_instruction: 'Respond strictly in valid JSON matching the schema.',
+        generation_config: {
+          thinking_level: 'minimal',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              matches: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    kanji: { type: 'string' },
+                    emoji: { type: 'string' },
+                  },
+                  required: ['kanji', 'emoji'],
+                },
+              },
+            },
+            required: ['matches'],
+          },
+        },
+        store: false,
+      });
+
+      const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+      const emojis: Record<string, string> = {};
+      if (Array.isArray(parsed.matches)) {
+        for (const m of parsed.matches) {
+          const k = String(m?.kanji || '').trim();
+          const e = String(m?.emoji || '').trim();
+          if (k && e) emojis[k] = e;
+        }
+      }
+      res.json({ emojis });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Emoji lookup failed';
+      const isQuota = /429|503|resource_exhausted|quota|rate limit|exhausted/i.test(msg);
+      res.status(isQuota ? 429 : 502).json({ error: msg });
     }
   });
 

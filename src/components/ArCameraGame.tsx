@@ -4,10 +4,14 @@ import {
   Bookmark,
   BookmarkCheck,
   Camera,
+  Loader2,
+  Mic,
+  MicOff,
   Pause,
   Play,
   RefreshCw,
   ScanLine,
+  Sparkles,
   Trash2,
   Upload,
   Volume2,
@@ -30,6 +34,7 @@ interface ArItem {
   romaji: string;
   meaning: string;
   jlpt: JlptLevel;
+  emoji?: string;
   exampleJa: string;
   exampleEn: string;
   box: ArBox;
@@ -41,6 +46,7 @@ interface SavedArWord {
   romaji: string;
   meaning: string;
   jlpt: JlptLevel;
+  emoji?: string;
   exampleJa: string;
   exampleEn: string;
   savedAt: number;
@@ -48,6 +54,8 @@ interface SavedArWord {
 
 const AR_STORAGE_KEY = 'nihongoflash_ar_collection_v1';
 const LEVELS: JlptLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
+const SCAN_CMD_RE = /\b(scan|resume|start|go)\b|スキャン|再開/i;
+const PAUSE_CMD_RE = /\b(pause|stop|hold|wait|freeze)\b|ポーズ|一時停止|ストップ/i;
 
 function loadSavedWords(): SavedArWord[] {
   try {
@@ -58,6 +66,12 @@ function loadSavedWords(): SavedArWord[] {
   } catch {
     return [];
   }
+}
+
+function getSpeechRecognitionCtor(): any | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as any;
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
 interface ArCameraGameProps {
@@ -75,7 +89,8 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [stillFrameUrl, setStillFrameUrl] = useState<string | null>(null);
-  const [autoMode, setAutoMode] = useState(false);
+  // Default Auto-Scan ON whenever AR Camera is turned on
+  const [autoMode, setAutoMode] = useState(true);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState('');
   const [items, setItems] = useState<ArItem[]>([]);
@@ -87,11 +102,43 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
   const [showCollection, setShowCollection] = useState(false);
   const [scanCount, setScanCount] = useState(0);
 
+  // Free browser Web Speech API voice command state ("Scan" / "Pause")
+  const [voiceSupported] = useState(() => Boolean(getSpeechRecognitionCtor()));
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState('');
+  const [voiceToast, setVoiceToast] = useState<{ text: string; kind: 'scan' | 'pause' | 'info' } | null>(null);
+
+  // Free Gemini emoji enrichment for legacy saved words
+  const [emojiLoading, setEmojiLoading] = useState(false);
+  const [emojiError, setEmojiError] = useState('');
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const inFlightRef = useRef(false);
+  const initialScanDoneRef = useRef(false);
+  const recognitionRef = useRef<any | null>(null);
+  const voiceBlockedRef = useRef(false);
+  const lastCmdAtRef = useRef(0);
+  const lastTranscriptTailRef = useRef('');
+  const toastTimerRef = useRef<number | null>(null);
+  const emojiAttemptedRef = useRef<Set<string>>(new Set());
+
+  const showVoiceToast = useCallback((text: string, kind: 'scan' | 'pause' | 'info') => {
+    setVoiceToast({ text, kind });
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setVoiceToast(null);
+    }, 2400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -107,6 +154,7 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
       streamRef.current = null;
     }
     setCameraReady(false);
+    initialScanDoneRef.current = false;
   }, []);
 
   const startCamera = useCallback(
@@ -145,18 +193,17 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
     [stopCamera]
   );
 
-  // Manage camera lifecycle cleanly with tab visibility
+  // Manage camera lifecycle cleanly with tab visibility & Auto ON default
   useEffect(() => {
-    if (isActive && !stillFrameUrl) {
+    if (isActive && !stillFrameUrl && !showCollection) {
       void startCamera(facingMode);
     } else {
       stopCamera();
-      setAutoMode(false);
     }
     return () => {
       stopCamera();
     };
-  }, [isActive, facingMode, stillFrameUrl, startCamera, stopCamera]);
+  }, [isActive, facingMode, stillFrameUrl, showCollection, startCamera, stopCamera]);
 
   const runArScan = useCallback(
     async (dataUrl: string, mimeType = 'image/jpeg') => {
@@ -185,8 +232,8 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
             ? { ja: String(data.sceneSummaryJa), en: String(data.sceneSummaryEn || '') }
             : null
         );
-        if (detected.length > 0 && !detected.some((d) => d.id === selectedId)) {
-          setSelectedId(detected[0].id);
+        if (detected.length > 0) {
+          setSelectedId((prev) => (detected.some((d) => d.id === prev) ? prev : detected[0].id));
         }
         setScanCount((c) => c + 1);
         onLogStudyMinutes?.(1);
@@ -197,7 +244,7 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
         inFlightRef.current = false;
       }
     },
-    [onLogStudyMinutes, selectedId, targetLevel]
+    [onLogStudyMinutes, targetLevel]
   );
 
   const captureAndScan = useCallback(
@@ -228,14 +275,190 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
     [cameraReady, runArScan, stillFrameUrl, stopCamera]
   );
 
-  // Live Auto-AR continuous scanning loop (every 3.8s when enabled)
+  const captureAndScanRef = useRef(captureAndScan);
   useEffect(() => {
-    if (!autoMode || !isActive || !cameraReady || stillFrameUrl) return;
+    captureAndScanRef.current = captureAndScan;
+  }, [captureAndScan]);
+
+  // Trigger an immediate first scan when AR opens with Auto ON, then repeat every 3.8s
+  useEffect(() => {
+    if (!autoMode || !isActive || !cameraReady || stillFrameUrl || showCollection) return;
+
+    let bootTimer: number | null = null;
+    if (!initialScanDoneRef.current) {
+      initialScanDoneRef.current = true;
+      bootTimer = window.setTimeout(() => {
+        void captureAndScanRef.current(false);
+      }, 650);
+    }
+
     const id = window.setInterval(() => {
-      void captureAndScan(false);
+      void captureAndScanRef.current(false);
     }, 3800);
-    return () => window.clearInterval(id);
-  }, [autoMode, isActive, cameraReady, stillFrameUrl, captureAndScan]);
+
+    return () => {
+      if (bootTimer) window.clearTimeout(bootTimer);
+      window.clearInterval(id);
+    };
+  }, [autoMode, isActive, cameraReady, stillFrameUrl, showCollection]);
+
+  // Free browser Web Speech API continuous voice listener ("Scan" / "Pause")
+  useEffect(() => {
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor || !voiceEnabled || !isActive || showCollection || voiceBlockedRef.current) {
+      setVoiceListening(false);
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.onend = null;
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+        recognitionRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    const recognition = new Ctor();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+    recognitionRef.current = recognition;
+
+    recognition.onstart = () => {
+      if (!cancelled) {
+        setVoiceListening(true);
+        setVoiceStatus('Say "Scan" or "Pause"');
+      }
+    };
+
+    recognition.onresult = (event: any) => {
+      if (cancelled) return;
+      const startIdx = Math.max(0, event.resultIndex ?? 0);
+      let chunk = '';
+      for (let i = startIdx; i < event.results.length; i++) {
+        chunk += ` ${event.results[i][0]?.transcript || ''}`;
+      }
+      const normalized = chunk.trim().toLowerCase();
+      if (!normalized || normalized === lastTranscriptTailRef.current) return;
+      lastTranscriptTailRef.current = normalized;
+
+      const now = Date.now();
+      if (now - lastCmdAtRef.current < 1600) return;
+
+      // Take the latest spoken word/phrase to prioritize the newest command
+      const words = normalized.split(/\s+/);
+      const recent = words.slice(-4).join(' ');
+
+      if (PAUSE_CMD_RE.test(recent)) {
+        lastCmdAtRef.current = now;
+        setAutoMode(false);
+        showVoiceToast('Heard "Pause" — Auto scanning paused', 'pause');
+      } else if (SCAN_CMD_RE.test(recent)) {
+        lastCmdAtRef.current = now;
+        setAutoMode(true);
+        showVoiceToast('Heard "Scan" — Scanning & Auto ON', 'scan');
+        void captureAndScanRef.current(false);
+      }
+    };
+
+    recognition.onerror = (event: any) => {
+      const code = String(event?.error || '');
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        voiceBlockedRef.current = true;
+        setVoiceEnabled(false);
+        setVoiceListening(false);
+        setVoiceStatus('Mic blocked — tap Voice to retry');
+      } else if (code !== 'no-speech' && code !== 'aborted') {
+        setVoiceStatus('Voice listening paused briefly');
+      }
+    };
+
+    recognition.onend = () => {
+      setVoiceListening(false);
+      if (!cancelled && voiceEnabled && isActive && !showCollection && !voiceBlockedRef.current) {
+        window.setTimeout(() => {
+          if (cancelled || voiceBlockedRef.current) return;
+          try {
+            recognition.start();
+          } catch {
+            // already running or stopped
+          }
+        }, 300);
+      }
+    };
+
+    try {
+      recognition.start();
+    } catch {
+      // ignore duplicate start
+    }
+
+    return () => {
+      cancelled = true;
+      setVoiceListening(false);
+      try {
+        recognition.onend = null;
+        recognition.stop();
+      } catch {
+        // ignore
+      }
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+      }
+    };
+  }, [voiceEnabled, isActive, showCollection, showVoiceToast]);
+
+  // Enrich legacy saved words missing emojis via free Gemini 3.5 Flash Lite
+  const enrichMissingEmojis = useCallback(
+    async (forceRetry = false) => {
+      const missing = savedWords.filter(
+        (w) => !w.emoji && (forceRetry || !emojiAttemptedRef.current.has(w.kanji))
+      );
+      if (missing.length === 0 || emojiLoading) return;
+
+      for (const w of missing) emojiAttemptedRef.current.add(w.kanji);
+      setEmojiLoading(true);
+      setEmojiError('');
+      try {
+        const res = await fetch('/api/ai/ar-emoji', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            words: missing.map((w) => ({ kanji: w.kanji, meaning: w.meaning })),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error || 'Could not load emojis');
+        }
+        const emojiMap: Record<string, string> =
+          data && typeof data.emojis === 'object' && data.emojis ? data.emojis : {};
+        if (Object.keys(emojiMap).length > 0) {
+          setSavedWords((prev) =>
+            prev.map((w) => (!w.emoji && emojiMap[w.kanji] ? { ...w, emoji: emojiMap[w.kanji] } : w))
+          );
+        }
+      } catch (err) {
+        for (const w of missing) emojiAttemptedRef.current.delete(w.kanji);
+        setEmojiError(
+          err instanceof Error
+            ? err.message
+            : 'Emoji lookup paused — tap Retry Icons in a moment.'
+        );
+      } finally {
+        setEmojiLoading(false);
+      }
+    },
+    [emojiLoading, savedWords]
+  );
+
+  useEffect(() => {
+    if (showCollection && savedWords.some((w) => !w.emoji)) {
+      void enrichMissingEmojis(false);
+    }
+  }, [showCollection, savedWords, enrichMissingEmojis]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -266,6 +489,7 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
           romaji: item.romaji,
           meaning: item.meaning,
           jlpt: item.jlpt,
+          emoji: item.emoji || '',
           exampleJa: item.exampleJa,
           exampleEn: item.exampleEn,
           savedAt: Date.now(),
@@ -275,10 +499,31 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
     });
   };
 
+  const handleToggleVoice = () => {
+    if (!voiceSupported) return;
+    voiceBlockedRef.current = false;
+    setVoiceEnabled((v) => {
+      const next = !v;
+      showVoiceToast(
+        next ? 'Voice commands ON — say "Scan" or "Pause"' : 'Voice commands OFF',
+        'info'
+      );
+      return next;
+    });
+  };
+
+  const handlePrimaryScanPress = () => {
+    if (!stillFrameUrl && !autoMode) {
+      setAutoMode(true);
+    }
+    void captureAndScan(false);
+  };
+
   const selectedItem = items.find((i) => i.id === selectedId) || null;
   const isSelectedSaved = Boolean(
     selectedItem && savedWords.some((w) => w.kanji === selectedItem.kanji)
   );
+  const missingEmojiCount = savedWords.filter((w) => !w.emoji).length;
 
   return (
     <div className="space-y-3 pb-6">
@@ -287,8 +532,14 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-[10px] font-extrabold text-[#FFD21E] uppercase tracking-widest flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>AR Japanese Lens · 拡張現実</span>
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  autoMode ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'
+                }`}
+              />
+              <span>
+                AR Japanese Lens · {autoMode ? 'AUTO ON' : 'PAUSED'}
+              </span>
             </div>
             <h2 className="text-sm sm:text-base font-extrabold leading-tight">
               Point at anything to learn its Japanese!
@@ -303,6 +554,7 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
                 ? 'bg-[#FFD21E] border-[#FFD21E] text-zinc-950'
                 : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:border-[#FFD21E]'
             }`}
+            aria-label={`Saved AR vocabulary: ${savedWords.length} words`}
           >
             <Bookmark className="w-3.5 h-3.5" />
             <span>{savedWords.length}</span>
@@ -337,31 +589,77 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
       {/* Saved AR Collection Panel */}
       {showCollection ? (
         <div className="rounded-3xl bg-white border-2 border-zinc-950 p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-zinc-950">
-              Saved AR Vocabulary ({savedWords.length})
-            </h3>
-            <button
-              type="button"
-              onClick={() => setShowCollection(false)}
-              className="w-8 h-8 rounded-lg bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center"
-            >
-              <X className="w-4 h-4" />
-            </button>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-sm font-extrabold text-zinc-950">
+                Saved AR Vocabulary ({savedWords.length})
+              </h3>
+              {emojiLoading && (
+                <div className="text-[11px] font-bold text-amber-700 inline-flex items-center gap-1 mt-0.5">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Matching emoji icons...</span>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {missingEmojiCount > 0 && !emojiLoading && (
+                <button
+                  type="button"
+                  onClick={() => void enrichMissingEmojis(true)}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#FFD21E] border border-zinc-950 text-zinc-950 text-[10px] font-extrabold inline-flex items-center gap-1"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Retry Icons ({missingEmojiCount})</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowCollection(false)}
+                className="w-8 h-8 rounded-lg bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center"
+                aria-label="Close saved vocabulary"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
+
+          {emojiError && (
+            <div className="rounded-2xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] text-rose-700 flex items-start gap-2">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <span>{emojiError}</span>
+            </div>
+          )}
+
           {savedWords.length === 0 ? (
             <div className="py-8 text-center text-xs font-semibold text-zinc-500">
               Scan objects with the AR Camera and bookmark words to build your real-world deck!
             </div>
           ) : (
-            <div className="space-y-2 max-h-96 overflow-y-auto pr-0.5">
+            <div className="space-y-2 max-h-[26rem] overflow-y-auto pr-1.5 [scrollbar-width:thin] [scrollbar-color:#52525B_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-500/60 hover:[&::-webkit-scrollbar-thumb]:bg-[#FFD21E]">
               {savedWords.map((w) => (
                 <div
                   key={w.kanji}
-                  className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 flex items-center justify-between gap-2"
+                  className="rounded-2xl border border-zinc-200 bg-zinc-50 p-2.5 flex items-center justify-between gap-2.5"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-baseline gap-2">
+                  {/* Visual Emoji Icon Tile */}
+                  <div className="w-13 h-13 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                    {w.emoji ? (
+                      <span
+                        className="text-2xl leading-none select-none"
+                        role="img"
+                        aria-label={w.meaning}
+                      >
+                        {w.emoji}
+                      </span>
+                    ) : emojiLoading ? (
+                      <Loader2 className="w-4 h-4 text-amber-700 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4 text-amber-700/70" />
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
                       <span className="jp-font text-base font-extrabold text-zinc-950">
                         {w.kanji}
                       </span>
@@ -375,12 +673,13 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
                       </div>
                     )}
                   </div>
+
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => speakJapanese(w.kanji)}
                       className="w-8 h-8 rounded-xl bg-white border border-zinc-200 hover:border-zinc-950 flex items-center justify-center"
-                      aria-label="Listen"
+                      aria-label={`Listen to ${w.kanji}`}
                     >
                       <Volume2 className="w-3.5 h-3.5" />
                     </button>
@@ -390,7 +689,7 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
                         setSavedWords((prev) => prev.filter((x) => x.kanji !== w.kanji))
                       }
                       className="w-8 h-8 rounded-xl bg-white border border-zinc-200 hover:border-rose-400 text-rose-600 flex items-center justify-center"
-                      aria-label="Remove"
+                      aria-label={`Remove ${w.kanji}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -440,13 +739,33 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
               <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-[#FFD21E]/85 rounded-br-md" />
             </div>
 
+            {/* Voice Command Instant Toast */}
+            {voiceToast && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={`pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3 py-1.5 rounded-full border text-[11px] font-extrabold shadow-lg whitespace-nowrap inline-flex items-center gap-1.5 ${
+                  voiceToast.kind === 'scan'
+                    ? 'bg-emerald-500 border-emerald-900 text-white'
+                    : voiceToast.kind === 'pause'
+                    ? 'bg-amber-400 border-zinc-950 text-zinc-950'
+                    : 'bg-zinc-950/90 border-white/25 text-white'
+                }`}
+              >
+                <Mic className="w-3.5 h-3.5" />
+                <span>{voiceToast.text}</span>
+              </div>
+            )}
+
             {/* Laser Scan Animation while Analyzing */}
             {scanning && (
               <div className="pointer-events-none absolute inset-0 bg-emerald-500/10">
                 <div className="absolute inset-x-0 h-1 bg-[#FFD21E] shadow-[0_0_18px_4px_rgba(255,210,30,0.85)] animate-bounce top-1/2" />
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-zinc-950/85 border border-[#FFD21E] text-[#FFD21E] text-[10px] font-extrabold tracking-widest uppercase">
-                  Scanning Space...
-                </div>
+                {!voiceToast && (
+                  <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-zinc-950/85 border border-[#FFD21E] text-[#FFD21E] text-[10px] font-extrabold tracking-widest uppercase">
+                    Scanning Space...
+                  </div>
+                )}
               </div>
             )}
 
@@ -480,6 +799,7 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
                         : 'bg-zinc-950/85 border-[#FFD21E]/70 text-white'
                     }`}
                   >
+                    {it.emoji && <span className="text-xs leading-none">{it.emoji}</span>}
                     <span className="jp-font text-xs font-extrabold leading-none">
                       {it.kanji}
                     </span>
@@ -546,16 +866,25 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
             <button
               type="button"
               disabled={scanning || (!cameraReady && !stillFrameUrl)}
-              onClick={() => void captureAndScan(false)}
+              onClick={handlePrimaryScanPress}
               className="col-span-2 min-h-[48px] rounded-2xl bg-[#FFD21E] hover:bg-amber-400 disabled:bg-zinc-200 disabled:text-zinc-400 border-2 border-zinc-950 border-b-4 text-zinc-950 font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 active:translate-y-[1px]"
             >
               <ScanLine className="w-4 h-4" />
-              <span>{scanning ? 'Scanning...' : stillFrameUrl ? 'Re-scan Photo' : 'Scan AR Now'}</span>
+              <span>
+                {scanning
+                  ? 'Scanning...'
+                  : stillFrameUrl
+                  ? 'Re-scan Photo'
+                  : autoMode
+                  ? 'Scan Now'
+                  : 'Scan & Auto ON'}
+              </span>
             </button>
 
             <button
               type="button"
               disabled={!cameraReady || Boolean(stillFrameUrl)}
+              aria-pressed={autoMode}
               onClick={() => setAutoMode((v) => !v)}
               className={`min-h-[48px] rounded-2xl border-2 border-b-4 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 active:translate-y-[1px] ${
                 autoMode
@@ -564,7 +893,7 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
               }`}
             >
               {autoMode ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              <span>{autoMode ? 'Auto ON' : 'Auto AR'}</span>
+              <span>{autoMode ? 'Auto ON' : 'Paused'}</span>
             </button>
 
             {stillFrameUrl ? (
@@ -575,6 +904,7 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
                   setItems([]);
                   setSelectedId(null);
                   setSceneSummary(null);
+                  setAutoMode(true);
                 }}
                 className="min-h-[48px] rounded-2xl bg-zinc-950 border-2 border-zinc-950 text-[#FFD21E] text-[11px] font-extrabold inline-flex items-center justify-center gap-1"
               >
@@ -592,6 +922,47 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Flip</span>
+              </button>
+            )}
+          </div>
+
+          {/* Hands-Free Accessibility Voice Control Bar (100% Free Web Speech API) */}
+          <div className="rounded-2xl bg-zinc-50 border border-zinc-200 px-3 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                  voiceEnabled && voiceListening
+                    ? 'bg-emerald-500 animate-pulse'
+                    : voiceEnabled
+                    ? 'bg-amber-400'
+                    : 'bg-zinc-400'
+                }`}
+              />
+              <div className="min-w-0">
+                <div className="text-[11px] font-extrabold text-zinc-950 truncate">
+                  {!voiceSupported
+                    ? 'Voice commands unavailable in this browser'
+                    : voiceEnabled
+                    ? voiceListening
+                      ? 'Voice Active · Say "Scan" or "Pause"'
+                      : voiceStatus || 'Starting voice mic...'
+                    : 'Voice commands paused'}
+                </div>
+              </div>
+            </div>
+            {voiceSupported && (
+              <button
+                type="button"
+                onClick={handleToggleVoice}
+                aria-pressed={voiceEnabled}
+                className={`px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold border inline-flex items-center gap-1 shrink-0 ${
+                  voiceEnabled
+                    ? 'bg-zinc-950 border-zinc-950 text-[#FFD21E]'
+                    : 'bg-white border-zinc-300 text-zinc-700 hover:border-zinc-950'
+                }`}
+              >
+                {voiceEnabled ? <Mic className="w-3 h-3" /> : <MicOff className="w-3 h-3" />}
+                <span>{voiceEnabled ? 'Mic ON' : 'Mic OFF'}</span>
               </button>
             )}
           </div>
@@ -627,23 +998,34 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
           {selectedItem && (
             <div className="rounded-3xl bg-white border-2 border-zinc-950 p-4 space-y-2.5 shadow-[0_4px_0_#18181B]">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="jp-font text-2xl font-extrabold text-zinc-950 leading-none">
-                      {selectedItem.kanji}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md bg-zinc-950 text-[#FFD21E] text-[10px] font-extrabold">
-                      {selectedItem.jlpt}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="jp-font text-xs font-extrabold text-sky-700">
-                      {selectedItem.reading}
-                    </span>
-                    <span className="text-xs font-bold text-amber-700">{selectedItem.romaji}</span>
-                  </div>
-                  <div className="text-sm font-extrabold text-zinc-800 mt-0.5">
-                    {selectedItem.meaning}
+                <div className="flex items-start gap-3 min-w-0">
+                  {selectedItem.emoji && (
+                    <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                      <span className="text-2xl leading-none" role="img" aria-label={selectedItem.meaning}>
+                        {selectedItem.emoji}
+                      </span>
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="jp-font text-2xl font-extrabold text-zinc-950 leading-none">
+                        {selectedItem.kanji}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-zinc-950 text-[#FFD21E] text-[10px] font-extrabold">
+                        {selectedItem.jlpt}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="jp-font text-xs font-extrabold text-sky-700">
+                        {selectedItem.reading}
+                      </span>
+                      <span className="text-xs font-bold text-amber-700">
+                        {selectedItem.romaji}
+                      </span>
+                    </div>
+                    <div className="text-sm font-extrabold text-zinc-800 mt-0.5">
+                      {selectedItem.meaning}
+                    </div>
                   </div>
                 </div>
 
@@ -664,7 +1046,7 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
                         ? 'bg-emerald-500 border-emerald-800 text-white'
                         : 'bg-zinc-100 border-zinc-300 text-zinc-700 hover:border-zinc-950'
                     }`}
-                    aria-label="Save word"
+                    aria-label={isSelectedSaved ? 'Remove saved word' : 'Save word'}
                   >
                     {isSelectedSaved ? (
                       <BookmarkCheck className="w-4 h-4" />
@@ -701,12 +1083,13 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
                         setSelectedId(it.id);
                         speakJapanese(it.kanji);
                       }}
-                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap shrink-0 ${
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
                         it.id === selectedId
                           ? 'bg-zinc-950 border-zinc-950 text-[#FFD21E]'
                           : 'bg-zinc-100 border-zinc-200 text-zinc-700'
                       }`}
                     >
+                      {it.emoji && <span>{it.emoji}</span>}
                       <span className="jp-font">{it.kanji}</span> · {it.meaning}
                     </button>
                   ))}
