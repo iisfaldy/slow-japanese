@@ -14,7 +14,9 @@ import {
   drawPetSprite,
   drawRiderSprite,
 } from '../utils/riderSprites';
-import { renderExtraOverdriveScene } from './overdriveScenesExtra';
+import { drawRiggedRider } from '../utils/riderRig';
+import { drawChoppedMonster, renderExtraOverdriveScene } from './overdriveScenesExtra';
+import { playOverdriveAudio } from '../utils/rpgAudio';
 
 export const CUTSCENE_DURATION_MS = 4000;
 
@@ -308,6 +310,23 @@ const SKY_THEMES: Record<UltimateKind, [string, string, string]> = {
   chidori: ['#030C24', '#0E317D', '#020716'],
   susanoo: ['#0D041C', '#341166', '#080212'],
   ultimate_dragon: ['#030A1C', '#173A85', '#020612'],
+  lightning_barrage: ['#0F0D02', '#3B3006', '#0A0801'],
+  rai_summon: ['#0C0A04', '#2E2509', '#080602'],
+  flash_bisect: ['#0B0A04', '#332C08', '#060502'],
+  thunder_pillar: ['#040914', '#16284F', '#03060E'],
+  volt_chariot: ['#110D02', '#423106', '#090701'],
+  twin_palm_crush: ['#1A1208', '#523819', '#120C05'],
+  earth_smash: ['#24170A', '#6E4720', '#1A1107'],
+  golem_charge: ['#1C140A', '#573E1E', '#120D06'],
+  boulder_rain: ['#1E160B', '#5E4422', '#140E06'],
+  earth_spikes: ['#21180B', '#664823', '#160F06'],
+  dragon_rider_slash: ['#04152B', '#0E3A6E', '#020B18'],
+  tsunami: ['#021329', '#0C4A6E', '#020B1A'],
+  great_wind_chop: ['#021A12', '#0A4D38', '#02120D'],
+  hellfire_ash: ['#140202', '#5E1104', '#0E0201'],
+  rock_orbit_barrage: ['#24170A', '#6E4720', '#160F06'],
+  glacier_dragon_slash: ['#021226', '#0A4270', '#020C1A'],
+  kirin: ['#0A1C2E', '#1D3E53', '#070E18'],
 };
 
 export interface FinalVentCutsceneProps {
@@ -319,6 +338,7 @@ export interface FinalVentCutsceneProps {
   skill: RiderSkill;
   enemy: MonsterSpecies;
   eyeSwordMode: 0 | 1 | 2;
+  muted?: boolean;
   onComplete: () => void;
 }
 
@@ -331,6 +351,7 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
   skill,
   enemy,
   eyeSwordMode,
+  muted = false,
   onComplete,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -347,6 +368,7 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
     if (!ctx) return;
 
     const kind: UltimateKind = skill.ultimateKind || 'exclusive';
+    const stopAudio = playOverdriveAudio(kind, muted);
     const [skyTop, skyMid, skyBot] = SKY_THEMES[kind] || SKY_THEMES.exclusive;
     const cMain = skill.color || aura.primaryColor;
     const cSec = skill.secondaryColor || aura.secondaryColor;
@@ -522,19 +544,36 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
           drawSpeedStreaks(ctx, t, '#0284C7', '#7DD3FC', u < 0.34 ? 140 : 880, u < 0.34 ? 14 : 36);
           drawGround(ctx, '#38BDF8', u > 0.34 ? (u - 0.34) * 900 : 20, '#040C18');
 
-          // Charge Phase (u: 0..0.34) — Hands cup growing cyan Ki ball!
+          // Charge Phase (u: 0..0.34) — Rigged Rider cups growing cyan Ki ball tightly between hands (weapon/shield hidden)!
           if (u < 0.34) {
             const cp = u / 0.34;
             drawAuraPillar(ctx, heroX, GROUND_Y, 52, t, '#0284C7', '#7DD3FC', 0.85);
             if (pet) drawPetSprite(ctx, heroX - 36, GROUND_Y - 12, pet, t * 1.3, 0.9);
-            drawRiderSprite(ctx, heroX, GROUND_Y - 39, skin, weapon, t * 0.5, { aura, shield, eyeSwordMode });
+            const rig = drawRiggedRider(ctx, heroX, GROUND_Y - 22, skin, {
+              hipY: 2 + Math.sin(t * 14) * 0.8,
+              bodyLean: -0.08 + cp * 0.14,
+              headTilt: 0.08,
+              backShoulder: -0.45 - cp * 0.18,
+              backElbow: 1.05,
+              frontShoulder: 0.25 - cp * 0.45,
+              frontElbow: 0.85,
+              backHip: -0.28,
+              backKnee: -0.32,
+              frontHip: 0.32,
+              frontKnee: -0.25,
+              t,
+              scarfIntensity: 1.3,
+              auraColor: '#38BDF8',
+              hideEquipment: true,
+              handGlow: '#7DD3FC',
+            });
             drawMonsterSprite(ctx, enemyX, GROUND_Y - 30, enemy, t * 0.5, {
               scale: enemy.isBoss ? (enemy.kind === 'dragon' ? 1.48 : 1.28) : 1.05,
             });
 
-            // Growing Ki Orb pulled into hero's hands with inward suction streaks!
-            const orbX = heroX + 12;
-            const orbY = GROUND_Y - 22;
+            // Growing Ki Orb pulled straight into midpoint of Rider's cupped hands!
+            const orbX = (rig.leftHand.x + rig.rightHand.x) * 0.5;
+            const orbY = (rig.leftHand.y + rig.rightHand.y) * 0.5;
             const orbR = 4 + cp * 18 + Math.sin(t * 45) * 2;
             for (let s = 0; s < 10; s++) {
               const ang = t * 5 + (Math.PI * 2 * s) / 10;
@@ -556,17 +595,34 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
             ctx.textAlign = 'center';
             ctx.fillText(cp < 0.5 ? 'KA... ME...' : 'HA... ME...', CW / 2, 42);
           }
-          // Fire & Beam Engulf Phase (u: 0.34..1.0) — Rider stays on LEFT, fires giant beam!
+          // Fire & Beam Engulf Phase (u: 0.34..1.0) — Rider thrusts BOTH hands forward (weapon/shield hidden)!
           else {
             const fp = (u - 0.34) / 0.66;
-            const beamStartX = heroX + 20;
-            const beamY = GROUND_Y - 24;
-            const beamLen = fp < 0.18 ? lerp(20, CW - beamStartX + 40, easeOutCubic(fp / 0.18)) : CW - beamStartX + 40;
             const beamThick = fp < 0.78 ? 38 + Math.sin(t * 50) * 6 : lerp(42, 4, (fp - 0.78) / 0.22);
 
             drawAuraPillar(ctx, heroX, GROUND_Y, 44, t, '#0284C7', '#7DD3FC', 0.65);
             if (pet) drawPetSprite(ctx, heroX - 36, GROUND_Y - 12, pet, t * 1.6, 0.9);
-            drawRiderSprite(ctx, heroX, GROUND_Y - 39, skin, weapon, t, { aura, shield, eyeSwordMode, lunge: 0.18 });
+            const rig = drawRiggedRider(ctx, heroX, GROUND_Y - 22, skin, {
+              hipY: 1 + Math.sin(t * 38) * 0.6,
+              bodyLean: 0.28,
+              headTilt: -0.1,
+              backShoulder: 1.48,
+              backElbow: 0.08,
+              frontShoulder: 1.56,
+              frontElbow: 0.04,
+              backHip: -0.42,
+              backKnee: -0.22,
+              frontHip: 0.44,
+              frontKnee: -0.28,
+              t,
+              scarfIntensity: 1.9,
+              auraColor: '#38BDF8',
+              hideEquipment: true,
+              handGlow: '#FFFFFF',
+            });
+            const beamStartX = (rig.leftHand.x + rig.rightHand.x) * 0.5;
+            const beamY = (rig.leftHand.y + rig.rightHand.y) * 0.5;
+            const beamLen = fp < 0.18 ? lerp(20, CW - beamStartX + 40, easeOutCubic(fp / 0.18)) : CW - beamStartX + 40;
 
             // Enemy engulfed by the beam!
             drawMonsterSprite(ctx, enemyX + (fp > 0.18 ? 10 + fp * 14 : 0), GROUND_Y - 30, enemy, t, {
@@ -575,7 +631,7 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
               silhouette: fp > 0.15 && fp < 0.26,
             });
 
-            // Giant Kamehameha Beam Wave!
+            // Giant Kamehameha Beam Wave rooted right at the Rider's palms!
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
             ctx.fillStyle = '#0284C7';
@@ -688,11 +744,29 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
         else if (kind === 'flash_breath') {
           drawGround(ctx, '#EAB308', 0, '#0A0902');
           const enemyX = 258;
-          drawMonsterSprite(ctx, enemyX, GROUND_Y - 30, enemy, t * 0.3, {
-            scale: enemy.isBoss ? (enemy.kind === 'dragon' ? 1.48 : 1.28) : 1.05,
-            hurt: u > 0.72,
-            silhouette: u > 0.72 && u < 0.8,
-          });
+          if (u >= 0.72) {
+            const ep = (u - 0.72) / 0.28;
+            drawChoppedMonster(
+              ctx,
+              enemyX,
+              GROUND_Y - 30,
+              enemy,
+              t * 0.3,
+              {
+                scale: enemy.isBoss ? (enemy.kind === 'dragon' ? 1.48 : 1.28) : 1.05,
+                hurt: true,
+                silhouette: ep < 0.26,
+              },
+              4,
+              ep,
+              '#FEF08A'
+            );
+          } else {
+            drawMonsterSprite(ctx, enemyX, GROUND_Y - 30, enemy, t * 0.3, {
+              scale: enemy.isBoss ? (enemy.kind === 'dragon' ? 1.48 : 1.28) : 1.05,
+              hurt: false,
+            });
+          }
 
           // Phase A: Crouch + Golden Eye Glint (0..0.28)
           if (u < 0.28) {
@@ -722,7 +796,7 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
             const last = flashCuts[count - 1];
             drawRiderSprite(ctx, last.x2, last.y2 - 22, skin, weapon, t * 2, { aura, shield, eyeSwordMode, lunge: 0.7 });
           }
-          // Phase C: Dramatic Sheathe Pause → ALL Cuts Detonate Simultaneously!
+          // Phase C: Dramatic Sheathe Pause → ALL Cuts Detonate & Enemy Gets Chopped!
           else {
             const ep = (u - 0.72) / 0.28;
             drawRiderSprite(ctx, 336, GROUND_Y - 39, skin, weapon, t, { aura, shield, eyeSwordMode });
@@ -981,21 +1055,67 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
           drawGround(ctx, '#10B981', u * 480, '#02120B');
           const enemyX = 282;
           const hit = u > 0.54;
-          const riderX = hit ? 228 : lerp(64, 232, easeInQuad(u / 0.54));
+          const riderX = hit ? 228 : lerp(64, 224, easeInQuad(u / 0.54));
+          const jumpArc = hit ? 0 : Math.sin((u / 0.54) * Math.PI) * 32;
+          const swingP = u < 0.34 ? 0 : Math.min(1, (u - 0.34) / 0.24);
 
           drawMonsterSprite(ctx, enemyX + (hit ? (u - 0.54) * 58 : 0), GROUND_Y - 30, enemy, t, {
             scale: enemy.isBoss ? (enemy.kind === 'dragon' ? 1.48 : 1.28) : 1.05,
             hurt: hit,
             silhouette: u > 0.54 && u < 0.62,
           });
-          drawRiderSprite(ctx, riderX, GROUND_Y - 39 - (hit ? 0 : Math.sin((u / 0.54) * Math.PI) * 32), skin, weapon, t * 1.5, {
-            aura,
-            shield,
-            eyeSwordMode,
-            lunge: 0.9,
+          // Rigged Rider leaps in, raises sword overhead, and swings it right through the enemy!
+          const qRig = drawRiggedRider(ctx, riderX, GROUND_Y - 22 - jumpArc, skin, {
+            hipY: 1,
+            bodyLean: lerp(0.18, 0.42, swingP),
+            headTilt: -0.14,
+            backShoulder: -0.65,
+            backElbow: 0.4,
+            frontShoulder: lerp(2.38, 1.15, swingP),
+            frontElbow: lerp(0.35, 0.08, swingP),
+            backHip: hit ? -0.45 : -0.62,
+            backKnee: -0.28,
+            frontHip: hit ? 0.52 : 0.66,
+            frontKnee: -0.42,
+            t,
+            scarfIntensity: 2.0,
+            auraColor: '#10B981',
+            handGlow: '#A7F3D0',
           });
+
+          // Glowing Emerald Sword swung cleanly right from the Rider's hand!
+          ctx.save();
+          ctx.translate(qRig.rightHand.x, qRig.rightHand.y);
+          ctx.rotate(lerp(-1.25, 0.72, swingP));
+          ctx.fillStyle = '#047857';
+          ctx.fillRect(-2, -3, 12, 6);
+          ctx.fillStyle = '#34D399';
+          ctx.fillRect(8, -4, 44, 8);
+          ctx.fillStyle = '#ECFDF5';
+          ctx.fillRect(10, -2, 40, 4);
+          ctx.restore();
+
+          // Sweeping emerald sword slash arc slicing into the enemy!
+          if (u > 0.42 && u < 0.88) {
+            const ap = (u - 0.42) / 0.46;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = Math.max(0, 1 - ap * 0.9);
+            ctx.strokeStyle = '#10B981';
+            ctx.lineWidth = Math.max(2, 16 * (1 - ap * 0.65));
+            ctx.beginPath();
+            ctx.arc(riderX + 18, GROUND_Y - 32 - jumpArc * 0.4, 52 + ap * 24, -1.05, 0.92);
+            ctx.stroke();
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = Math.max(1, 7 * (1 - ap * 0.7));
+            ctx.beginPath();
+            ctx.arc(riderX + 20, GROUND_Y - 32 - jumpArc * 0.4, 56 + ap * 22, -0.95, 0.85);
+            ctx.stroke();
+            ctx.restore();
+          }
+
           // Full-Cowl emerald lightning sparks on Rider
-          drawPixelLightning(ctx, riderX - 18, GROUND_Y - 40, riderX + 20, GROUND_Y - 10, '#34D399', Math.floor(t * 22), 5, 10, 2);
+          drawPixelLightning(ctx, riderX - 18, GROUND_Y - 40 - jumpArc, riderX + 20, GROUND_Y - 10 - jumpArc, '#34D399', Math.floor(t * 22), 5, 10, 2);
 
           if (hit) {
             const ep = (u - 0.54) / 0.46;
@@ -1007,7 +1127,7 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
             ctx.fillStyle = '#A7F3D0';
             ctx.font = 'bold 14px "Silkscreen", monospace';
             ctx.textAlign = 'center';
-            ctx.fillText('SMASH!!', CW / 2, 42);
+            ctx.fillText('QUIRK SLASH!!', CW / 2, 42);
           }
         }
 
@@ -1135,8 +1255,11 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
     };
 
     rafId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(rafId);
-  }, [aura, enemy, eyeSwordMode, pet, shield, skill, skin, weapon]);
+    return () => {
+      cancelAnimationFrame(rafId);
+      stopAudio();
+    };
+  }, [aura, enemy, eyeSwordMode, muted, pet, shield, skill, skin, weapon]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-2 sm:p-4">

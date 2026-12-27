@@ -9,245 +9,177 @@ interface PromptEntry {
   speakText: string;
 }
 
-const HIRAGANA_POOL: PromptEntry[] = [
-  { question: 'あ', answer: 'a', hint: 'Read this Hiragana', speakText: 'あ' },
-  { question: 'い', answer: 'i', hint: 'Read this Hiragana', speakText: 'い' },
-  { question: 'う', answer: 'u', hint: 'Read this Hiragana', speakText: 'う' },
-  { question: 'え', answer: 'e', hint: 'Read this Hiragana', speakText: 'え' },
-  { question: 'お', answer: 'o', hint: 'Read this Hiragana', speakText: 'お' },
-  { question: 'か', answer: 'ka', hint: 'k-row', speakText: 'か' },
-  { question: 'き', answer: 'ki', hint: 'k-row', speakText: 'き' },
-  { question: 'く', answer: 'ku', hint: 'k-row', speakText: 'く' },
-  { question: 'け', answer: 'ke', hint: 'k-row', speakText: 'け' },
-  { question: 'こ', answer: 'ko', hint: 'k-row', speakText: 'こ' },
-  { question: 'さ', answer: 'sa', hint: 's-row', speakText: 'さ' },
-  { question: 'し', answer: 'shi', hint: 'not "si"', speakText: 'し' },
-  { question: 'す', answer: 'su', hint: 's-row', speakText: 'す' },
-  { question: 'せ', answer: 'se', hint: 's-row', speakText: 'せ' },
-  { question: 'そ', answer: 'so', hint: 's-row', speakText: 'そ' },
-  { question: 'た', answer: 'ta', hint: 't-row', speakText: 'た' },
-  { question: 'ち', answer: 'chi', hint: 'not "ti"', speakText: 'ち' },
-  { question: 'つ', answer: 'tsu', hint: 'not "tu"', speakText: 'つ' },
-  { question: 'て', answer: 'te', hint: 't-row', speakText: 'て' },
-  { question: 'と', answer: 'to', hint: 't-row', speakText: 'と' },
-  { question: 'な', answer: 'na', hint: 'n-row', speakText: 'な' },
-  { question: 'に', answer: 'ni', hint: 'n-row', speakText: 'に' },
-  { question: 'ぬ', answer: 'nu', hint: 'n-row', speakText: 'ぬ' },
-  { question: 'ね', answer: 'ne', hint: 'n-row', speakText: 'ね' },
-  { question: 'の', answer: 'no', hint: 'n-row', speakText: 'の' },
-  { question: 'は', answer: 'ha', hint: 'h-row', speakText: 'は' },
-  { question: 'ひ', answer: 'hi', hint: 'h-row', speakText: 'ひ' },
-  { question: 'ふ', answer: 'fu', hint: 'soft f', speakText: 'ふ' },
-  { question: 'へ', answer: 'he', hint: 'h-row', speakText: 'へ' },
-  { question: 'ほ', answer: 'ho', hint: 'h-row', speakText: 'ほ' },
-  { question: 'ま', answer: 'ma', hint: 'm-row', speakText: 'ま' },
-  { question: 'み', answer: 'mi', hint: 'm-row', speakText: 'み' },
-  { question: 'む', answer: 'mu', hint: 'm-row', speakText: 'む' },
-  { question: 'め', answer: 'me', hint: 'm-row', speakText: 'め' },
-  { question: 'も', answer: 'mo', hint: 'm-row', speakText: 'も' },
-  { question: 'や', answer: 'ya', hint: 'y-row', speakText: 'や' },
-  { question: 'ゆ', answer: 'yu', hint: 'y-row', speakText: 'ゆ' },
-  { question: 'よ', answer: 'yo', hint: 'y-row', speakText: 'よ' },
-  { question: 'ら', answer: 'ra', hint: 'r-row', speakText: 'ら' },
-  { question: 'り', answer: 'ri', hint: 'r-row', speakText: 'り' },
-  { question: 'る', answer: 'ru', hint: 'r-row', speakText: 'る' },
-  { question: 'れ', answer: 're', hint: 'r-row', speakText: 'れ' },
-  { question: 'ろ', answer: 'ro', hint: 'r-row', speakText: 'ろ' },
-  { question: 'わ', answer: 'wa', hint: 'w-row', speakText: 'わ' },
-  { question: 'を', answer: 'wo', hint: 'object particle', speakText: 'を' },
-  { question: 'ん', answer: 'n', hint: 'syllabic n', speakText: 'ん' },
+/** Convert Katakana characters (\u30a1-\u30f6) to Hiragana (\u3041-\u30f6). */
+function toHiragana(input: string): string {
+  return input
+    .trim()
+    .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+    .replace(/[.\-\s()（）・〜～]/g, '');
+}
+
+function isPureKanaReading(input: string): boolean {
+  return input.length >= 1 && /^[\u3041-\u3096\u30fc]+$/.test(input);
+}
+
+// Katakana -> Hiragana reading pool (zero romaji answers!)
+const KATAKANA_TO_HIRAGANA_POOL: PromptEntry[] = [
+  { question: 'ア', answer: 'あ', hint: 'カタカナ → ひらがな', speakText: 'あ' },
+  { question: 'イ', answer: 'い', hint: 'カタカナ → ひらがな', speakText: 'い' },
+  { question: 'ウ', answer: 'う', hint: 'カタカナ → ひらがな', speakText: 'う' },
+  { question: 'エ', answer: 'え', hint: 'カタカナ → ひらがな', speakText: 'え' },
+  { question: 'オ', answer: 'お', hint: 'カタカナ → ひらがな', speakText: 'お' },
+  { question: 'カ', answer: 'か', hint: 'カタカナ → ひらがな', speakText: 'か' },
+  { question: 'キ', answer: 'き', hint: 'カタカナ → ひらがな', speakText: 'き' },
+  { question: 'ク', answer: 'く', hint: 'カタカナ → ひらがな', speakText: 'く' },
+  { question: 'ケ', answer: 'け', hint: 'カタカナ → ひらがな', speakText: 'け' },
+  { question: 'コ', answer: 'こ', hint: 'カタカナ → ひらがな', speakText: 'こ' },
+  { question: 'サ', answer: 'さ', hint: 'カタカナ → ひらがな', speakText: 'さ' },
+  { question: 'シ', answer: 'し', hint: 'カタカナ → ひらがな', speakText: 'し' },
+  { question: 'ス', answer: 'す', hint: 'カタカナ → ひらがな', speakText: 'す' },
+  { question: 'セ', answer: 'せ', hint: 'カタカナ → ひらがな', speakText: 'せ' },
+  { question: 'ソ', answer: 'そ', hint: 'カタカナ → ひらがな', speakText: 'そ' },
+  { question: 'タ', answer: 'た', hint: 'カタカナ → ひらがな', speakText: 'た' },
+  { question: 'チ', answer: 'ち', hint: 'カタカナ → ひらがな', speakText: 'ち' },
+  { question: 'ツ', answer: 'つ', hint: 'カタカナ → ひらがな', speakText: 'つ' },
+  { question: 'テ', answer: 'て', hint: 'カタカナ → ひらがな', speakText: 'て' },
+  { question: 'ト', answer: 'と', hint: 'カタカナ → ひらがな', speakText: 'と' },
+  { question: 'ナ', answer: 'な', hint: 'カタカナ → ひらがな', speakText: 'な' },
+  { question: 'ニ', answer: 'に', hint: 'カタカナ → ひらがな', speakText: 'に' },
+  { question: 'ネ', answer: 'ね', hint: 'カタカナ → ひらがな', speakText: 'ね' },
+  { question: 'ノ', answer: 'の', hint: 'カタカナ → ひらがな', speakText: 'の' },
+  { question: 'ハ', answer: 'は', hint: 'カタカナ → ひらがな', speakText: 'は' },
+  { question: 'マ', answer: 'ま', hint: 'カタカナ → ひらがな', speakText: 'ま' },
+  { question: 'メ', answer: 'め', hint: 'カタカナ → ひらがな', speakText: 'め' },
+  { question: 'ラ', answer: 'ら', hint: 'カタカナ → ひらがな', speakText: 'ら' },
+  { question: 'リ', answer: 'り', hint: 'カタカナ → ひらがな', speakText: 'り' },
+  { question: 'ル', answer: 'る', hint: 'カタカナ → ひらがな', speakText: 'る' },
+  { question: 'ロ', answer: 'ろ', hint: 'カタカナ → ひらがな', speakText: 'ろ' },
+  { question: 'ワ', answer: 'わ', hint: 'カタカナ → ひらがな', speakText: 'わ' },
+  { question: 'ン', answer: 'ん', hint: 'カタカナ → ひらがな', speakText: 'ん' },
 ];
 
-const KATAKANA_POOL: PromptEntry[] = [
-  { question: 'ア', answer: 'a', hint: 'Read this Katakana', speakText: 'ア' },
-  { question: 'イ', answer: 'i', hint: 'Read this Katakana', speakText: 'イ' },
-  { question: 'ウ', answer: 'u', hint: 'Read this Katakana', speakText: 'ウ' },
-  { question: 'エ', answer: 'e', hint: 'Read this Katakana', speakText: 'エ' },
-  { question: 'オ', answer: 'o', hint: 'Read this Katakana', speakText: 'オ' },
-  { question: 'カ', answer: 'ka', hint: 'k-row', speakText: 'カ' },
-  { question: 'キ', answer: 'ki', hint: 'k-row', speakText: 'キ' },
-  { question: 'ク', answer: 'ku', hint: 'k-row', speakText: 'ク' },
-  { question: 'ケ', answer: 'ke', hint: 'k-row', speakText: 'ケ' },
-  { question: 'コ', answer: 'ko', hint: 'k-row', speakText: 'コ' },
-  { question: 'サ', answer: 'sa', hint: 's-row', speakText: 'サ' },
-  { question: 'シ', answer: 'shi', hint: 'strokes angle up/right', speakText: 'シ' },
-  { question: 'ス', answer: 'su', hint: 's-row', speakText: 'ス' },
-  { question: 'セ', answer: 'se', hint: 's-row', speakText: 'セ' },
-  { question: 'ソ', answer: 'so', hint: 'strokes point down', speakText: 'ソ' },
-  { question: 'タ', answer: 'ta', hint: 't-row', speakText: 'タ' },
-  { question: 'チ', answer: 'chi', hint: 't-row', speakText: 'チ' },
-  { question: 'ツ', answer: 'tsu', hint: 'compare with シ', speakText: 'ツ' },
-  { question: 'テ', answer: 'te', hint: 't-row', speakText: 'テ' },
-  { question: 'ト', answer: 'to', hint: 't-row', speakText: 'ト' },
-  { question: 'ナ', answer: 'na', hint: 'n-row', speakText: 'ナ' },
-  { question: 'ニ', answer: 'ni', hint: 'n-row', speakText: 'ニ' },
-  { question: 'ネ', answer: 'ne', hint: 'n-row', speakText: 'ネ' },
-  { question: 'ノ', answer: 'no', hint: 'n-row', speakText: 'ノ' },
-  { question: 'ハ', answer: 'ha', hint: 'h-row', speakText: 'ハ' },
-  { question: 'マ', answer: 'ma', hint: 'm-row', speakText: 'マ' },
-  { question: 'メ', answer: 'me', hint: 'm-row', speakText: 'メ' },
-  { question: 'ラ', answer: 'ra', hint: 'r-row', speakText: 'ラ' },
-  { question: 'リ', answer: 'ri', hint: 'r-row', speakText: 'リ' },
-  { question: 'ル', answer: 'ru', hint: 'r-row', speakText: 'ル' },
-  { question: 'ロ', answer: 'ro', hint: 'r-row', speakText: 'ロ' },
-  { question: 'ワ', answer: 'wa', hint: 'w-row', speakText: 'ワ' },
-  { question: 'ン', answer: 'n', hint: 'compare with ソ', speakText: 'ン' },
-];
-
-// Curated fallback real Kanji & Jukugo banks for instant 0ms response before API completes
-const FALLBACK_KANJI: Record<JlptLevel, PromptEntry[]> = {
-  N5: [
-    { question: '火', answer: 'fire', hint: 'N5 Kanji (hi)', speakText: '火' },
-    { question: '水', answer: 'water', hint: 'N5 Kanji (mizu)', speakText: '水' },
-    { question: '川', answer: 'river', hint: 'N5 Kanji (kawa)', speakText: '川' },
-    { question: '木', answer: 'tree / wood', hint: 'N5 Kanji (ki)', speakText: '木' },
-    { question: '山', answer: 'mountain', hint: 'N5 Kanji (yama)', speakText: '山' },
-    { question: '日', answer: 'sun / day', hint: 'N5 Kanji (hi)', speakText: '日' },
-    { question: '月', answer: 'moon / month', hint: 'N5 Kanji (tsuki)', speakText: '月' },
-    { question: '土', answer: 'earth / soil', hint: 'N5 Kanji (tsuchi)', speakText: '土' },
-    { question: '雨', answer: 'rain', hint: 'N5 Kanji (ame)', speakText: '雨' },
-    { question: '空', answer: 'sky', hint: 'N5 Kanji (sora)', speakText: '空' },
-    { question: '電', answer: 'electricity', hint: 'N5 Kanji (den)', speakText: '電' },
-    { question: '人', answer: 'person', hint: 'N5 Kanji (hito)', speakText: '人' },
-    { question: '口', answer: 'mouth', hint: 'N5 Kanji (kuchi)', speakText: '口' },
-    { question: '目', answer: 'eye', hint: 'N5 Kanji (me)', speakText: '目' },
-    { question: '手', answer: 'hand', hint: 'N5 Kanji (te)', speakText: '手' },
-  ],
-  N4: [
-    { question: '風', answer: 'wind', hint: 'N4 Kanji (kaze)', speakText: '風' },
-    { question: '海', answer: 'sea / ocean', hint: 'N4 Kanji (umi)', speakText: '海' },
-    { question: '森', answer: 'forest', hint: 'N4 Kanji (mori)', speakText: '森' },
-    { question: '林', answer: 'woods', hint: 'N4 Kanji (hayashi)', speakText: '林' },
-    { question: '光', answer: 'light', hint: 'N4 Kanji (hikari)', speakText: '光' },
-    { question: '音', answer: 'sound', hint: 'N4 Kanji (oto)', speakText: '音' },
-    { question: '力', answer: 'power', hint: 'N4 Kanji (chikara)', speakText: '力' },
-    { question: '心', answer: 'heart / mind', hint: 'N4 Kanji (kokoro)', speakText: '心' },
-    { question: '体', answer: 'body', hint: 'N4 Kanji (karada)', speakText: '体' },
-    { question: '夜', answer: 'night', hint: 'N4 Kanji (yoru)', speakText: '夜' },
-    { question: '朝', answer: 'morning', hint: 'N4 Kanji (asa)', speakText: '朝' },
-    { question: '冬', answer: 'winter', hint: 'N4 Kanji (fuyu)', speakText: '冬' },
-  ],
-  N3: [
-    { question: '雷', answer: 'lightning', hint: 'N3 Kanji (kaminari)', speakText: '雷' },
-    { question: '氷', answer: 'ice', hint: 'N3 Kanji (koori)', speakText: '氷' },
-    { question: '炎', answer: 'flame', hint: 'N3 Kanji (honoo)', speakText: '炎' },
-    { question: '星', answer: 'star', hint: 'N3 Kanji (hoshi)', speakText: '星' },
-    { question: '闇', answer: 'darkness', hint: 'N3 Kanji (yami)', speakText: '闇' },
-    { question: '戦', answer: 'battle / war', hint: 'N3 Kanji (tatakau)', speakText: '戦' },
-    { question: '勝', answer: 'victory', hint: 'N3 Kanji (katsu)', speakText: '勝' },
-    { question: '守', answer: 'protect', hint: 'N3 Kanji (mamoru)', speakText: '守' },
-    { question: '命', answer: 'life / fate', hint: 'N3 Kanji (inochi)', speakText: '命' },
-    { question: '夢', answer: 'dream', hint: 'N3 Kanji (yume)', speakText: '夢' },
-  ],
-  N2: [
-    { question: '嵐', answer: 'storm', hint: 'N2 Kanji (arashi)', speakText: '嵐' },
-    { question: '剣', answer: 'sword', hint: 'N2 Kanji (tsurugi)', speakText: '剣' },
-    { question: '盾', answer: 'shield', hint: 'N2 Kanji (tate)', speakText: '盾' },
-    { question: '影', answer: 'shadow', hint: 'N2 Kanji (kage)', speakText: '影' },
-    { question: '鬼', answer: 'demon / oni', hint: 'N2 Kanji (oni)', speakText: '鬼' },
-    { question: '龍', answer: 'dragon', hint: 'N2 Kanji (ryuu)', speakText: '龍' },
-    { question: '刃', answer: 'blade edge', hint: 'N2 Kanji (yaiba)', speakText: '刃' },
-    { question: '鉄', answer: 'iron', hint: 'N2 Kanji (tetsu)', speakText: '鉄' },
-    { question: '輝', answer: 'shine / radiance', hint: 'N2 Kanji (kagayaku)', speakText: '輝' },
-    { question: '響', answer: 'echo / resonate', hint: 'N2 Kanji (hibiku)', speakText: '響' },
-  ],
-  N1: [
-    { question: '轟', answer: 'roar / thunder', hint: 'N1 Kanji (todoroku)', speakText: '轟' },
-    { question: '焔', answer: 'blaze', hint: 'N1 Kanji (homura)', speakText: '焔' },
-    { question: '霞', answer: 'mist / haze', hint: 'N1 Kanji (kasumi)', speakText: '霞' },
-    { question: '覇', answer: 'supremacy', hint: 'N1 Kanji (ha)', speakText: '覇' },
-    { question: '剛', answer: 'sturdy / mighty', hint: 'N1 Kanji (gou)', speakText: '剛' },
-    { question: '閃', answer: 'flash', hint: 'N1 Kanji (hirameku)', speakText: '閃' },
-    { question: '凛', answer: 'gallant / crisp', hint: 'N1 Kanji (rin)', speakText: '凛' },
-    { question: '蒼', answer: 'azure blue', hint: 'N1 Kanji (ao)', speakText: '蒼' },
-    { question: '暁', answer: 'dawn', hint: 'N1 Kanji (akatsuki)', speakText: '暁' },
-    { question: '極', answer: 'extreme / zenith', hint: 'N1 Kanji (kiwami)', speakText: '極' },
-  ],
-};
-
+// Curated Jukugo reading banks (ALL answers in pure Hiragana, zero romaji hints!)
 const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
   N5: [
-    { question: '火山', answer: 'volcano', hint: 'N5 Jukugo (kazan)', speakText: '火山' },
-    { question: '電気', answer: 'electricity', hint: 'N5 Jukugo (denki)', speakText: '電気' },
-    { question: '毎日', answer: 'every day', hint: 'N5 Jukugo (mainichi)', speakText: '毎日' },
-    { question: '天気', answer: 'weather', hint: 'N5 Jukugo (tenki)', speakText: '天気' },
-    { question: '花火', answer: 'fireworks', hint: 'N5 Jukugo (hanabi)', speakText: '花火' },
-    { question: '今日', answer: 'today', hint: 'N5 Jukugo (kyou)', speakText: '今日' },
-    { question: '学生', answer: 'student', hint: 'N5 Jukugo (gakusei)', speakText: '学生' },
-    { question: '電車', answer: 'train', hint: 'N5 Jukugo (densha)', speakText: '電車' },
+    { question: '火山', answer: 'かざん', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'かざん' },
+    { question: '電気', answer: 'でんき', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'でんき' },
+    { question: '毎日', answer: 'まいにち', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'まいにち' },
+    { question: '天気', answer: 'てんき', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'てんき' },
+    { question: '花火', answer: 'はなび', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'はなび' },
+    { question: '今日', answer: 'きょう', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'きょう' },
+    { question: '学生', answer: 'がくせい', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'がくせい' },
+    { question: '電車', answer: 'でんしゃ', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'でんしゃ' },
+    { question: '先生', answer: 'せんせい', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'せんせい' },
+    { question: '日本', answer: 'にほん', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'にほん' },
+    { question: '名前', answer: 'なまえ', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'なまえ' },
+    { question: '電話', answer: 'でんわ', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'でんわ' },
+    { question: '元気', answer: 'げんき', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'げんき' },
+    { question: '時間', answer: 'じかん', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'じかん' },
+    { question: '学校', answer: 'がっこう', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'がっこう' },
+    { question: '明日', answer: 'あした', hint: 'N5 Jukugo · Read in ひらがな', speakText: 'あした' },
   ],
   N4: [
-    { question: '台風', answer: 'typhoon', hint: 'N4 Jukugo (taifuu)', speakText: '台風' },
-    { question: '計画', answer: 'plan', hint: 'N4 Jukugo (keikaku)', speakText: '計画' },
-    { question: '世界', answer: 'world', hint: 'N4 Jukugo (sekai)', speakText: '世界' },
-    { question: '経験', answer: 'experience', hint: 'N4 Jukugo (keiken)', speakText: '経験' },
-    { question: '安心', answer: 'relief / peace', hint: 'N4 Jukugo (anshin)', speakText: '安心' },
-    { question: '空気', answer: 'air / atmosphere', hint: 'N4 Jukugo (kuuki)', speakText: '空気' },
-    { question: '海岸', answer: 'coast / beach', hint: 'N4 Jukugo (kaigan)', speakText: '海岸' },
+    { question: '台風', answer: 'たいふう', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'たいふう' },
+    { question: '計画', answer: 'けいかく', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'けいかく' },
+    { question: '世界', answer: 'せかい', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'せかい' },
+    { question: '経験', answer: 'けいけん', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'けいけん' },
+    { question: '安心', answer: 'あんしん', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'あんしん' },
+    { question: '空気', answer: 'くうき', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'くうき' },
+    { question: '海岸', answer: 'かいがん', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'かいがん' },
+    { question: '空港', answer: 'くうこう', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'くうこう' },
+    { question: '準備', answer: 'じゅんび', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'じゅんび' },
+    { question: '練習', answer: 'れんしゅう', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'れんしゅう' },
+    { question: '交通', answer: 'こうつう', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'こうつう' },
+    { question: '地図', answer: 'ちず', hint: 'N4 Jukugo · Read in ひらがな', speakText: 'ちず' },
   ],
   N3: [
-    { question: '勝利', answer: 'victory', hint: 'N3 Jukugo (shouri)', speakText: '勝利' },
-    { question: '勇気', answer: 'courage', hint: 'N3 Jukugo (yuuki)', speakText: '勇気' },
-    { question: '冒険', answer: 'adventure', hint: 'N3 Jukugo (bouken)', speakText: '冒険' },
-    { question: '伝説', answer: 'legend', hint: 'N3 Jukugo (densetsu)', speakText: '伝説' },
-    { question: '奇跡', answer: 'miracle', hint: 'N3 Jukugo (kiseki)', speakText: '奇跡' },
-    { question: '決意', answer: 'determination', hint: 'N3 Jukugo (ketsui)', speakText: '決意' },
-    { question: '挑戦', answer: 'challenge', hint: 'N3 Jukugo (chousen)', speakText: '挑戦' },
+    { question: '勝利', answer: 'しょうり', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'しょうり' },
+    { question: '勇気', answer: 'ゆうき', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'ゆうき' },
+    { question: '冒険', answer: 'ぼうけん', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'ぼうけん' },
+    { question: '伝説', answer: 'でんせつ', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'でんせつ' },
+    { question: '奇跡', answer: 'きせき', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'きせき' },
+    { question: '決意', answer: 'けつい', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'けつい' },
+    { question: '挑戦', answer: 'ちょうせん', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'ちょうせん' },
+    { question: '希望', answer: 'きぼう', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'きぼう' },
+    { question: '努力', answer: 'どりょく', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'どりょく' },
+    { question: '自然', answer: 'しぜん', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'しぜん' },
+    { question: '秘密', answer: 'ひみつ', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'ひみつ' },
+    { question: '記憶', answer: 'きおく', hint: 'N3 Jukugo · Read in ひらがな', speakText: 'きおく' },
   ],
   N2: [
-    { question: '疾風', answer: 'gale / swift wind', hint: 'N2 Jukugo (shippuu)', speakText: '疾風' },
-    { question: '運命', answer: 'destiny / fate', hint: 'N2 Jukugo (unmei)', speakText: '運命' },
-    { question: '覚悟', answer: 'resolve', hint: 'N2 Jukugo (kakugo)', speakText: '覚悟' },
-    { question: '突破', answer: 'breakthrough', hint: 'N2 Jukugo (toppa)', speakText: '突破' },
-    { question: '光栄', answer: 'honor / glory', hint: 'N2 Jukugo (kouei)', speakText: '光栄' },
-    { question: '衝撃', answer: 'shock / impact', hint: 'N2 Jukugo (shougeki)', speakText: '衝撃' },
-    { question: '無限', answer: 'infinite', hint: 'N2 Jukugo (mugen)', speakText: '無限' },
+    { question: '疾風', answer: 'しっぷう', hint: 'N2 Jukugo · Read in ひらがな', speakText: 'しっぷう' },
+    { question: '運命', answer: 'うんめい', hint: 'N2 Jukugo · Read in ひらがな', speakText: 'うんめい' },
+    { question: '覚悟', answer: 'かくご', hint: 'N2 Jukugo · Read in ひらがな', speakText: 'かくご' },
+    { question: '突破', answer: 'とっぱ', hint: 'N2 Jukugo · Read in ひらがな', speakText: 'とっぱ' },
+    { question: '光栄', answer: 'こうえい', hint: 'N2 Jukugo · Read in ひらがな', speakText: 'こうえい' },
+    { question: '衝撃', answer: 'しょうげき', hint: 'N2 Jukugo · Read in ひらがな', speakText: 'しょうげき' },
+    { question: '無限', answer: 'むげん', hint: 'N2 Jukugo · Read in ひらがな', speakText: 'むげん' },
+    { question: '雷鳴', answer: 'らいめい', hint: 'N2 Jukugo · Read in ひらがな', speakText: 'らいめい' },
+    { question: '逆襲', answer: 'ぎゃくしゅう', hint: 'N2 Jukugo · Read in ひらがな', speakText: 'ぎゃくしゅう' },
+    { question: '絶壁', answer: 'ぜっぺき', hint: 'N2 Jukugo · Read in ひらがな', speakText: 'ぜっぺき' },
   ],
   N1: [
-    { question: '一閃', answer: 'single flash', hint: 'N1 Jukugo (issen)', speakText: '一閃' },
-    { question: '覚醒', answer: 'awakening', hint: 'N1 Jukugo (kakusei)', speakText: '覚醒' },
-    { question: '電光', answer: 'lightning flash', hint: 'N1 Jukugo (denkou)', speakText: '電光' },
-    { question: '覇王', answer: 'supreme king', hint: 'N1 Jukugo (haou)', speakText: '覇王' },
-    { question: '逆転', answer: 'reversal / comeback', hint: 'N1 Jukugo (gyakuten)', speakText: '逆転' },
-    { question: '極限', answer: 'ultimate limit', hint: 'N1 Jukugo (kyokugen)', speakText: '極限' },
-    { question: '黎明', answer: 'daybreak / dawn', hint: 'N1 Jukugo (reimei)', speakText: '黎明' },
+    { question: '一閃', answer: 'いっせん', hint: 'N1 Jukugo · Read in ひらがな', speakText: 'いっせん' },
+    { question: '覚醒', answer: 'かくせい', hint: 'N1 Jukugo · Read in ひらがな', speakText: 'かくせい' },
+    { question: '電光', answer: 'でんこう', hint: 'N1 Jukugo · Read in ひらがな', speakText: 'でんこう' },
+    { question: '覇王', answer: 'はおう', hint: 'N1 Jukugo · Read in ひらがな', speakText: 'はおう' },
+    { question: '逆転', answer: 'ぎゃくてん', hint: 'N1 Jukugo · Read in ひらがな', speakText: 'ぎゃくてん' },
+    { question: '極限', answer: 'きょくげん', hint: 'N1 Jukugo · Read in ひらがな', speakText: 'きょくげん' },
+    { question: '黎明', answer: 'れいめい', hint: 'N1 Jukugo · Read in ひらがな', speakText: 'れいめい' },
+    { question: '烈火', answer: 'れっか', hint: 'N1 Jukugo · Read in ひらがな', speakText: 'れっか' },
+    { question: '激闘', answer: 'げきとう', hint: 'N1 Jukugo · Read in ひらがな', speakText: 'げきとう' },
+    { question: '疾走', answer: 'しっそう', hint: 'N1 Jukugo · Read in ひらがな', speakText: 'しっそう' },
   ],
 };
 
-// Runtime caches populated lazily from the app's OpenJLPT library API!
-const liveKanjiCache: Partial<Record<JlptLevel, PromptEntry[]>> = {};
+// Runtime caches populated lazily from the app's OpenJLPT library API (strictly hiragana readings!)
 const liveJukugoCache: Partial<Record<JlptLevel, PromptEntry[]>> = {};
 const loadingPromises: Partial<Record<JlptLevel, Promise<void>>> = {};
 
 export function preloadTierLibrary(level: JlptLevel): Promise<void> {
-  if (liveKanjiCache[level] && liveJukugoCache[level]) return Promise.resolve();
+  if (liveJukugoCache[level]) return Promise.resolve();
   if (loadingPromises[level]) return loadingPromises[level]!;
 
   loadingPromises[level] = Promise.all([
     openSourceApi.getKanjiList(level, 220).catch(() => ({ items: [] })),
-    openSourceApi.getVocab(level, '', 220).catch(() => ({ items: [] })),
+    openSourceApi.getVocab(level, '', 260).catch(() => ({ items: [] })),
   ]).then(([kanjiRes, vocabRes]) => {
-    const kList: PromptEntry[] = (kanjiRes.items || [])
-      .filter((k) => k.kanji && k.meanings && k.meanings.length > 0)
-      .map((k) => {
-        const read = k.kunReadings?.[0]?.romaji || k.onReadings?.[0]?.romaji || '';
-        return {
-          question: k.kanji,
-          answer: k.meanings[0].toLowerCase().slice(0, 20),
-          hint: `${level} Kanji${read ? ` (${read})` : ''}`,
-          speakText: k.kanji,
-        };
-      });
-    if (kList.length >= 6) liveKanjiCache[level] = kList;
+    const seen = new Set<string>();
+    const jList: PromptEntry[] = [];
 
-    const jList: PromptEntry[] = (vocabRes.items || [])
-      .filter((v) => v.word && v.word.length >= 2 && /[\u4e00-\u9faf]{2,}/.test(v.word) && v.meanings?.length)
-      .map((v) => ({
+    for (const v of vocabRes.items || []) {
+      if (!v.word || v.word.length < 2 || !/[\u4e00-\u9faf]{2,}/.test(v.word)) continue;
+      if (!v.reading) continue;
+      const hira = toHiragana(v.reading);
+      if (!isPureKanaReading(hira) || hira.length > 8) continue;
+      if (seen.has(v.word)) continue;
+      seen.add(v.word);
+      jList.push({
         question: v.word,
-        answer: v.meanings[0].toLowerCase().replace(/^to\s+/i, '').slice(0, 22),
-        hint: `${level} Jukugo (${v.romaji || v.reading})`,
-        speakText: v.reading || v.word,
-      }));
+        answer: hira,
+        hint: `${level} Jukugo · Read in ひらがな`,
+        speakText: hira,
+      });
+    }
+
+    // Also harvest any compound jukugo attached to kanji entries
+    for (const k of kanjiRes.items || []) {
+      for (const j of k.jukugo || []) {
+        if (!j.word || j.word.length < 2 || !/[\u4e00-\u9faf]{2,}/.test(j.word)) continue;
+        if (!j.reading) continue;
+        const hira = toHiragana(j.reading);
+        if (!isPureKanaReading(hira) || hira.length > 8) continue;
+        if (seen.has(j.word)) continue;
+        seen.add(j.word);
+        jList.push({
+          question: j.word,
+          answer: hira,
+          hint: `${level} Jukugo · Read in ひらがな`,
+          speakText: hira,
+        });
+      }
+    }
+
     if (jList.length >= 6) liveJukugoCache[level] = jList;
   });
 
@@ -264,26 +196,30 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export function buildStagePrompt(stage: BossStage): BattlePrompt {
-  let pool: PromptEntry[] = HIRAGANA_POOL;
+  let pool: PromptEntry[];
 
-  if (stage.promptMode === 'hiragana') {
-    pool = HIRAGANA_POOL;
-  } else if (stage.promptMode === 'katakana') {
-    pool = KATAKANA_POOL;
-  } else if (stage.promptMode === 'jukugo') {
-    const lvl = stage.tier as JlptLevel;
-    pool = liveJukugoCache[lvl]?.length ? liveJukugoCache[lvl]! : FALLBACK_JUKUGO[lvl];
+  if (stage.promptMode === 'katakana') {
+    pool = KATAKANA_TO_HIRAGANA_POOL;
+  } else if (stage.promptMode === 'hiragana') {
+    // Even the opening stage tests easy N5 Jukugo readings in pure hiragana
+    pool = liveJukugoCache.N5?.length ? liveJukugoCache.N5 : FALLBACK_JUKUGO.N5;
   } else {
-    // STRICTLY Kanji (no kana!) for N5–N1
-    const lvl = stage.tier as JlptLevel;
-    pool = liveKanjiCache[lvl]?.length ? liveKanjiCache[lvl]! : FALLBACK_KANJI[lvl];
+    // All JLPT tiers (N5-N1) ask how to read Jukugo in hiragana
+    const lvl = (stage.tier in FALLBACK_JUKUGO ? stage.tier : 'N5') as JlptLevel;
+    pool = liveJukugoCache[lvl]?.length ? liveJukugoCache[lvl]! : FALLBACK_JUKUGO[lvl];
   }
 
   const target = pool[Math.floor(Math.random() * pool.length)];
   const distinctWrongs = Array.from(
     new Set(pool.filter((p) => p.answer !== target.answer).map((p) => p.answer))
   );
-  const wrongs = shuffle(distinctWrongs).slice(0, 2);
+
+  // Prefer distractors with a similar reading length so choices look realistic
+  const similarLen = distinctWrongs.filter(
+    (w) => Math.abs(w.length - target.answer.length) <= 1
+  );
+  const wrongSource = similarLen.length >= 2 ? similarLen : distinctWrongs;
+  const wrongs = shuffle(wrongSource).slice(0, 2);
 
   return {
     question: target.question,

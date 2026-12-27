@@ -10,6 +10,7 @@ import { ArCameraGame } from './ArCameraGame';
 import { LetterTracing } from './LetterTracing';
 import { TheatreImmersion } from './TheatreImmersion';
 import { FlashRiderRpg } from './FlashRiderRpg';
+import { FishingGameView } from './FishingGameView';
 import { NewStarburstBadge } from './NewStarburstBadge';
 import { UiCustomizerPanel } from './UiCustomizerPanel';
 import { useUiCustomizer } from '../utils/uiCustomizer';
@@ -21,7 +22,7 @@ import {
   useUiLayoutCustomizer,
 } from '../utils/uiLayoutCustomizer';
 
-export type GameKind = 'hub' | 'rpg' | 'flashcards' | 'duckhunt' | 'tiles' | 'sound' | 'speak' | 'ar' | 'tracing' | 'theatre';
+export type GameKind = 'hub' | 'rpg' | 'fishing' | 'flashcards' | 'duckhunt' | 'tiles' | 'sound' | 'speak' | 'ar' | 'tracing' | 'theatre';
 
 interface GamesHubProps {
   highScore: number;
@@ -423,6 +424,30 @@ const ArCameraGameIcon: React.FC = () => (
   </svg>
 );
 
+const FishingGameIcon: React.FC = () => (
+  <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-xs" aria-hidden="true">
+    {/* Ocean backdrop */}
+    <rect x="8" y="10" width="64" height="60" rx="16" fill="#0EA5E9" stroke="#18181B" strokeWidth="2.5" />
+    {/* Soft sky band */}
+    <path d="M10 26 C10 17 17 12 26 12 H54 C63 12 70 17 70 26 V38 H10 Z" fill="#BAE6FD" />
+    {/* Sun */}
+    <circle cx="57" cy="24" r="6" fill="#FFD21E" stroke="#18181B" strokeWidth="1.8" />
+    {/* Fishing rod & line */}
+    <path d="M12 22 L42 18" stroke="#78350F" strokeWidth="3.5" strokeLinecap="round" />
+    <line x1="42" y1="18" x2="42" y2="44" stroke="#FFFFFF" strokeWidth="1.8" strokeDasharray="2 2" />
+    {/* Bobber */}
+    <circle cx="42" cy="44" r="5" fill="#EF4444" stroke="#18181B" strokeWidth="2" />
+    <path d="M37 44 A5 5 0 0 0 47 44 Z" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.5" />
+    {/* Golden leaping fish */}
+    <path d="M22 54 C28 47 38 48 44 54 C38 60 28 61 22 54 Z" fill="#FBBF24" stroke="#18181B" strokeWidth="2" />
+    <polygon points="43,54 50,49 50,59" fill="#F59E0B" stroke="#18181B" strokeWidth="2" strokeLinejoin="round" />
+    <circle cx="28" cy="53" r="1.5" fill="#18181B" />
+    {/* Ocean waves */}
+    <path d="M10 58 Q22 52 34 58 T58 58 T70 58" fill="none" stroke="#E0F2FE" strokeWidth="2.8" strokeLinecap="round" />
+    <path d="M10 64 Q24 60 38 64 T70 64" fill="none" stroke="#0284C7" strokeWidth="2.2" strokeLinecap="round" />
+  </svg>
+);
+
 export const GamesHub: React.FC<GamesHubProps> = ({
   highScore,
   masteredKanji,
@@ -449,7 +474,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
   useEffect(() => {
     if (initialGameNonce === 0 && initialGame === 'hub') return;
     setActiveGame(initialGame);
-    if (initialGame !== 'hub') {
+    if (initialGame !== 'hub' && initialGame !== 'fishing') {
       setVisitedGames((prev) => {
         if (prev.has(initialGame)) return prev;
         const next = new Set(prev);
@@ -461,7 +486,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
 
   const selectGame = (kind: GameKind) => {
     setActiveGame(kind);
-    if (kind !== 'hub') {
+    if (kind !== 'hub' && kind !== 'fishing') {
       setVisitedGames((prev) => {
         if (prev.has(kind)) return prev;
         const next = new Set(prev);
@@ -566,6 +591,15 @@ export const GamesHub: React.FC<GamesHubProps> = ({
       )}
     </>
   );
+
+  if (activeGame === 'fishing') {
+    return (
+      <div className="space-y-2.5 flex-1 flex flex-col">
+        {visitedGames.size > 0 && <div className="hidden">{renderVisitedActivities()}</div>}
+        <FishingGameView onBack={() => selectGame('hub')} />
+      </div>
+    );
+  }
 
   if (activeGame !== 'hub') {
     return (
@@ -977,6 +1011,32 @@ export const GamesHub: React.FC<GamesHubProps> = ({
                   </div>
                   <div className="text-[11px] font-bold mt-2" style={{ color: theatreVis.accentColor }}>
                     Watch & Transcribe →
+                  </div>
+                </div>
+              </button>
+              {/* Card 7: Hirameki Port Fishing */}
+              <button
+                type="button"
+                onClick={() => selectGame('fishing')}
+                className="relative text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-col justify-between gap-3 transition-all shadow-xs active:scale-[0.98]"
+              >
+                <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
+                  <NewStarburstBadge label="NEW" bgColor="#0284C7" />
+                </div>
+                <div className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-black/5 bg-sky-100">
+                  <div className="relative z-10 drop-shadow-sm">
+                    <FishingGameIcon />
+                  </div>
+                </div>
+                <div>
+                  <div className="font-extrabold text-sm text-zinc-950 leading-snug">
+                    Hirameki Port Fishing
+                  </div>
+                  <div className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+                    <span className="jp-font">閃きの港</span> · Pixel fish, shops &amp; music
+                  </div>
+                  <div className="text-[11px] font-bold mt-2 text-sky-700">
+                    Go Fishing →
                   </div>
                 </div>
               </button>

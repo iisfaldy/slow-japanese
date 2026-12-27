@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   BookOpen,
+  Flame,
   Map as MapIcon,
   Mic,
   MicOff,
@@ -60,6 +61,11 @@ import { RpgWorldMap } from './RpgWorldMap';
 import { RpgCodex } from './RpgCodex';
 import { RpgGlossaryBook } from './RpgGlossaryBook';
 import { FinalVentCutscene } from './FinalVentCutscene';
+import {
+  DragonTransformArena,
+  TRANSFORM_DRAGONS,
+  type DragonTransformResult,
+} from './DragonTransformArena';
 
 type RpgScreen =
   | 'title'
@@ -75,6 +81,8 @@ interface PendingAction {
   kind: 'basic' | 'skill' | 'ultimate' | 'exclusive';
   skill?: RiderSkill;
   prompt: BattlePrompt;
+  step: number;
+  totalSteps: number;
 }
 
 interface FlashRiderRpgProps {
@@ -119,7 +127,7 @@ function getSpeechCtor(): SpeechCtor | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-const PROMPT_DURATION_MS = 3000;
+const PROMPT_DURATION_MS = 8000;
 
 function spawnParticles(
   x: number,
@@ -200,6 +208,8 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
   const [gauge, setGauge] = useState(20);
   const [vulnerable, setVulnerable] = useState(false); // 2.5x damage taken on miss/timeout!
   const [auraActive, setAuraActive] = useState(false); // stays ON until wave/battle ends!
+  const [dragonModeOpen, setDragonModeOpen] = useState(false);
+  const [selectedDragonIdx, setSelectedDragonIdx] = useState(0);
   const [finalVent, setFinalVent] = useState<{
     skill: RiderSkill;
     enemy: MonsterSpecies;
@@ -212,6 +222,8 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
   const [battleLog, setBattleLog] = useState('Pick an action or speak a command!');
   const [commandTab, setCommandTab] = useState<'main' | 'skills'>('main');
   const [selectedUltId, setSelectedUltId] = useState<string>('ult-kamehame');
+  const [randomOverdrive, setRandomOverdrive] = useState(true);
+  const lastRandomUltIdRef = useRef<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [timeLeftMs, setTimeLeftMs] = useState<number>(PROMPT_DURATION_MS);
   const [lastAnswerNote, setLastAnswerNote] = useState<{ text: string; ok: boolean } | null>(null);
@@ -758,7 +770,8 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
         return;
       }
       const prompt = buildStagePrompt(activeStage);
-      setPendingAction({ kind, skill, prompt });
+      const totalSteps = kind === 'exclusive' || kind === 'ultimate' ? 2 : 1;
+      setPendingAction({ kind, skill, prompt, step: 1, totalSteps });
       setTimeLeftMs(activePromptDurationMs);
       setLastAnswerNote(null);
       setTurn('prompt');
@@ -778,12 +791,10 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
         MONSTER_ROSTER.find((m) => m.kind === 'dragon' && m.isBoss) ||
         MONSTER_ROSTER.find((m) => m.kind === 'dragon') ||
         MONSTER_ROSTER[0];
-      playRpgSfx('henshin', muted);
-      playRpgSfx('lightning', muted);
       finalVentAfterRef.current = null;
       setFinalVent({ skill: ult, enemy: showcaseDragon });
     },
-    [muted, selectedUltId]
+    [selectedUltId]
   );
 
   // Permanent-until-battle-end Aura activation (smooth in-place, NO full-screen zoom!)
@@ -819,6 +830,84 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     setBattleLog(`${equippedAura.name} ON until battle ends! ${equippedAura.jpName}`);
   }, [equippedAura, muted, turn]);
 
+  const handleOpenDragonTransform = useCallback(() => {
+    if (turn !== 'player' || dragonModeOpen) return;
+    const living = sceneRef.current.enemies.filter((e) => !e.defeated);
+    if (living.length === 0) return;
+    playRpgSfx('henshin', muted);
+    setDragonModeOpen(true);
+    setBattleLog(
+      `DRAGON FORM! Fly & stack ${TRANSFORM_DRAGONS[selectedDragonIdx].name} Cero (1→1000 DMG)!`
+    );
+  }, [dragonModeOpen, muted, selectedDragonIdx, turn]);
+
+  const handleDragonTransformFinish = useCallback(
+    (res: DragonTransformResult) => {
+      setDragonModeOpen(false);
+      setSelectedDragonIdx(res.activeDragonIndex);
+      setRiderHp(res.playerHp);
+
+      const newlyDefeated: MonsterSpecies[] = [];
+      for (const updated of res.enemies) {
+        const foe = sceneRef.current.enemies.find((e) => e.uid === updated.uid);
+        if (!foe) continue;
+        const wasAlive = !foe.defeated;
+        foe.hp = updated.hp;
+        if (updated.defeated && wasAlive) {
+          foe.defeated = true;
+          newlyDefeated.push(foe.species);
+        }
+      }
+      setEnemiesUi([...sceneRef.current.enemies]);
+      if (newlyDefeated.length > 0) {
+        setSave((prev) => {
+          const nextCounts = { ...prev.defeatedCounts };
+          for (const sp of newlyDefeated) {
+            nextCounts[sp.id] = (nextCounts[sp.id] || 0) + 1;
+          }
+          return { ...prev, defeatedCounts: nextCounts };
+        });
+      }
+
+      const aliveAfter = sceneRef.current.enemies.filter((e) => !e.defeated);
+      if (aliveAfter.length > 0 && (!sceneRef.current.selectedUid || !aliveAfter.some((a) => a.uid === sceneRef.current.selectedUid))) {
+        sceneRef.current.selectedUid = aliveAfter[0].uid;
+        setSelectedUid(aliveAfter[0].uid);
+      }
+
+      if (res.playerHp <= 0) {
+        sceneRef.current.riderDefeated = true;
+        sceneRef.current.riderDeathProgress = 0.02;
+        sceneRef.current.activeAura = null;
+        playRpgSfx('defeat', muted);
+        setBattleLog('Defeated in Dragon Form...');
+        schedule(() => setScreen('defeat'), 950);
+        return;
+      }
+
+      if (aliveAfter.length === 0) {
+        setBattleLog(
+          `Dragon KO! Max Stack ${res.maxStackReached}/1000 · ${res.totalDamageDealt.toLocaleString()} DMG!`
+        );
+        finishSingleWaveVictory(
+          activeStage,
+          wave,
+          sceneRef.current.enemies.map((e) => e.species),
+          combo,
+          750
+        );
+        return;
+      }
+
+      const dName = TRANSFORM_DRAGONS[res.activeDragonIndex].name;
+      setBattleLog(
+        `${dName} ended! Max Stack ${res.maxStackReached}/1000 · ${res.totalDamageDealt.toLocaleString()} DMG dealt.`
+      );
+      setTurn('player');
+    },
+    [activeStage, combo, muted, wave]
+  );
+
   const handleGuard = useCallback(() => {
     if (turn !== 'player') return;
     playRpgSfx('guard', muted);
@@ -852,6 +941,28 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       }
 
       speakJapanese(pendingAction.prompt.speakText);
+
+      // Overdrive requires 2 consecutive correct Jukugo answers!
+      if (pendingAction.step < pendingAction.totalSteps) {
+        playRpgSfx('crit', muted);
+        let nextPrompt = buildStagePrompt(activeStage);
+        for (let tries = 0; tries < 5 && nextPrompt.question === pendingAction.prompt.question; tries++) {
+          nextPrompt = buildStagePrompt(activeStage);
+        }
+        setLastAnswerNote({
+          ok: true,
+          text: `CHECK ${pendingAction.step}/${pendingAction.totalSteps} OK! ${pendingAction.prompt.question} = ${pendingAction.prompt.answer} — Next!`,
+        });
+        setPendingAction({
+          ...pendingAction,
+          prompt: nextPrompt,
+          step: pendingAction.step + 1,
+        });
+        setTimeLeftMs(activePromptDurationMs);
+        setBattleLog(`OVERDRIVE LOCK ${pendingAction.step}/${pendingAction.totalSteps}! Answer question ${pendingAction.step + 1}/${pendingAction.totalSteps}!`);
+        return;
+      }
+
       setLastAnswerNote({
         ok: true,
         text: `CRITICAL! ${pendingAction.prompt.question} = ${pendingAction.prompt.answer}`,
@@ -1091,18 +1202,28 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
         }
         setGauge((g) => Math.min(100, g + 26 + activePet.gaugeBonus));
       } else if (pendingAction.kind === 'exclusive' || pendingAction.kind === 'ultimate') {
-        const ult =
-          pendingAction.skill ||
-          RIDER_SKILLS.find((x) => x.id === selectedUltId) ||
-          RIDER_SKILLS.find((x) => x.id === 'skill-exclusive-nbolt')!;
+        const allUlts = RIDER_SKILLS.filter((x) => x.isExclusive);
+        let ult = pendingAction.skill;
+        if (!ult && randomOverdrive && allUlts.length > 0) {
+          const pool =
+            allUlts.length > 1
+              ? allUlts.filter((x) => x.id !== lastRandomUltIdRef.current)
+              : allUlts;
+          ult = pool[Math.floor(Math.random() * pool.length)];
+          lastRandomUltIdRef.current = ult.id;
+          setSelectedUltId(ult.id);
+        }
+        if (!ult) {
+          ult =
+            RIDER_SKILLS.find((x) => x.id === selectedUltId) ||
+            RIDER_SKILLS.find((x) => x.id === 'skill-exclusive-nbolt')!;
+        }
         const kind = ult.ultimateKind || 'exclusive';
         setGauge(0);
         setRiderSp((sp) => Math.max(0, sp - (pendingAction.kind === 'exclusive' ? 16 : 0)));
         setPendingAction(null);
         setCommandTab('main');
         setTurn('anim');
-        playRpgSfx('henshin', muted);
-        playRpgSfx('lightning', muted);
         setBattleLog(`FINAL VENT!! ${ult.kanji} ${ult.name.toUpperCase()}!!`);
 
         // Play the full 4-second unique pixelated Overdrive cutscene FIRST, then apply damage & clean aftermath (NO duplicate beam/slash replay!)
@@ -1209,6 +1330,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       activePet.critBonus,
       activePet.gaugeBonus,
       activePet.healOnCorrect,
+      activePromptDurationMs,
       activeStage,
       activeWeapon.critBonus,
       activeWeapon.mode,
@@ -1222,6 +1344,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       handleFailedPrompt,
       muted,
       pendingAction,
+      randomOverdrive,
       recordDefeats,
       riderHp,
       riderMaxHp,
@@ -1259,7 +1382,24 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
         triggerActionPrompt(sk.isExclusive ? 'exclusive' : 'skill', sk);
       };
 
-      if (/ultimate dragon|kyuukyoku|究極/.test(text)) castSkillById('ult-ultimate-dragon');
+      if (/tsunami|ootsunami|大津波|ombak/.test(text)) castSkillById('ult-tsunami');
+      else if (/wind chop|great wind|taifuuzan|大風斬/.test(text)) castSkillById('ult-great-wind-chop');
+      else if (/hellfire|cinder|goukakai|業火灰|abu/.test(text)) castSkillById('ult-hellfire-ash');
+      else if (/orbit stone|sengan|旋岩雨|batu berputar/.test(text)) castSkillById('ult-rock-orbit-barrage');
+      else if (/glacier dragon|hyouryuudan|氷龍断/.test(text)) castSkillById('ult-glacier-dragon-slash');
+      else if (/kirin|麒麟雷/.test(text)) castSkillById('ult-kirin');
+      else if (/dragon rider|sky dragon|naik naga|龍騎斬|ryuuki zan/.test(text)) castSkillById('ult-dragon-rider-slash');
+      else if (/volt tempest|lightning barrage|jinrai|迅雷嵐/.test(text)) castSkillById('ult-lightning-barrage');
+      else if (/call of rai|raijin|雷神降/.test(text)) castSkillById('ult-rai-summon');
+      else if (/flash bisect|sendan|閃断|bisect/.test(text)) castSkillById('ult-flash-bisect');
+      else if (/thunder pillar|raichuu|雷柱/.test(text)) castSkillById('ult-thunder-pillar');
+      else if (/voltaic|rail dash|denkou geki|電光撃/.test(text)) castSkillById('ult-volt-chariot');
+      else if (/twin palm|palm crush|soushou|双掌圧/.test(text)) castSkillById('ult-twin-palm-crush');
+      else if (/earth smash|chiretsu|地裂撃|fissure/.test(text)) castSkillById('ult-earth-smash');
+      else if (/golem|kyogan|巨岩像/.test(text)) castSkillById('ult-golem-charge');
+      else if (/boulder rain|rakuseki|落石嵐|rock rain/.test(text)) castSkillById('ult-boulder-rain');
+      else if (/terra spike|earth spike|chisou|地槍陣/.test(text)) castSkillById('ult-earth-spikes');
+      else if (/ultimate dragon|kyuukyoku|究極/.test(text)) castSkillById('ult-ultimate-dragon');
       else if (/susanoo|守護/.test(text)) castSkillById('ult-susanoo');
       else if (/chidori|千鳥|lightning blade/.test(text)) castSkillById('ult-chidori');
       else if (/magma|youken|熔拳/.test(text)) castSkillById('ult-magma-punch');
@@ -1299,12 +1439,13 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
           setBattleLog(`Belt ${gauge}% — need 100% for Overdrive!`);
         }
       } else if (/aura|オーラ|super|power up|henshin/.test(text)) handleActivateAura();
+      else if (/dragon|transform|cero|ドラゴン|変身|へんしん/.test(text)) handleOpenDragonTransform();
       else if (/guard|defend|block|まも|ガード/.test(text)) handleGuard();
       else if (/slash|attack|strike|斬|スラッシュ|こうげき/.test(text)) {
         triggerActionPrompt('basic');
       }
     },
-    [gauge, handleActivateAura, handleGuard, pendingAction, resolvePlayerAnswer, triggerActionPrompt, turn]
+    [gauge, handleActivateAura, handleGuard, handleOpenDragonTransform, pendingAction, resolvePlayerAnswer, triggerActionPrompt, turn]
   );
 
   const voiceHandlerRef = useRef(handleVoiceTranscript);
@@ -1412,12 +1553,29 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       skill={finalVent.skill}
       enemy={finalVent.enemy}
       eyeSwordMode={effectiveEyeMode}
+      muted={muted}
       onComplete={() => {
         setFinalVent(null);
         const cb = finalVentAfterRef.current;
         finalVentAfterRef.current = null;
         if (cb) cb();
       }}
+    />
+  ) : null;
+
+  const dragonTransformOverlay = dragonModeOpen ? (
+    <DragonTransformArena
+      enemies={sceneRef.current.enemies}
+      initialDragonIndex={selectedDragonIdx}
+      playerHp={riderHp}
+      playerMaxHp={riderMaxHp}
+      defenseMult={Math.max(
+        0.45,
+        (auraActive ? equippedAura.defMult : 1) *
+          Math.max(0.45, 1 - activeShieldBlockPct - activePet.blockBonus)
+      )}
+      onSelectDragon={(idx) => setSelectedDragonIdx(idx)}
+      onFinish={handleDragonTransformFinish}
     />
   ) : null;
 
@@ -1798,6 +1956,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
   return (
     <div className="space-y-2 pb-4">
       {auraCutinOverlay}
+      {dragonTransformOverlay}
       {headerBar}
 
       <div className="rounded-2xl bg-[#11110E] border-2 border-zinc-950 p-2.5 space-y-2 text-white">
@@ -1931,16 +2090,23 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
         </div>
       </div>
 
-      {/* 3-SECOND COUNTDOWN PROMPT */}
+      {/* 8-SECOND COUNTDOWN PROMPT (2 QUESTIONS FOR OVERDRIVE!) */}
       {turn === 'prompt' && pendingAction ? (
         <div className="rounded-3xl bg-white border-2 border-zinc-950 p-3.5 space-y-2.5 shadow-[0_4px_0_#18181B]">
           {/* Countdown bar + exact seconds */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-extrabold">
-              <span className="text-amber-800">{pendingAction.prompt.hint}</span>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {pendingAction.totalSteps > 1 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-950 text-[#FFD21E] text-[10px] font-extrabold shrink-0">
+                    OVERDRIVE {pendingAction.step}/{pendingAction.totalSteps}
+                  </span>
+                )}
+                <span className="text-amber-800 truncate">{pendingAction.prompt.hint}</span>
+              </div>
               <span
-                className={`font-mono tabular-nums ${
-                  timeLeftMs < 1100 ? 'text-rose-600 animate-pulse' : 'text-zinc-950'
+                className={`font-mono tabular-nums shrink-0 ${
+                  timeLeftMs < 2200 ? 'text-rose-600 animate-pulse' : 'text-zinc-950'
                 }`}
               >
                 {(timeLeftMs / 1000).toFixed(1)}s
@@ -1966,7 +2132,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
                 key={opt}
                 type="button"
                 onClick={() => resolvePlayerAnswer(opt)}
-                className="min-h-[46px] px-2 rounded-2xl bg-[#FFFDF2] hover:bg-[#FFD21E] border-2 border-zinc-950 border-b-4 text-zinc-950 font-extrabold text-xs leading-tight active:translate-y-[1px]"
+                className="jp-font min-h-[48px] px-2 rounded-2xl bg-[#FFFDF2] hover:bg-[#FFD21E] border-2 border-zinc-950 border-b-4 text-zinc-950 font-extrabold text-sm sm:text-[15px] leading-tight active:translate-y-[1px]"
               >
                 {opt}
               </button>
@@ -2035,7 +2201,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
               <button
                 type="button"
                 disabled={turn !== 'player' || gauge < 100}
-                onClick={() => triggerActionPrompt('exclusive', activeUlt)}
+                onClick={() => triggerActionPrompt('exclusive', randomOverdrive ? undefined : activeUlt)}
                 className={`min-h-[46px] rounded-2xl border-2 border-b-4 font-extrabold text-xs flex items-center justify-center gap-1.5 active:translate-y-[1px] ${
                   gauge >= 100
                     ? 'bg-rose-600 border-[#FFD21E] text-[#FFD21E] hover:bg-rose-500'
@@ -2044,7 +2210,11 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
               >
                 <Zap className="w-4 h-4" />
                 <span className="truncate">
-                  {gauge >= 100 ? `EX: ${activeUlt.kanji} ${activeUlt.name}` : `Belt (${gauge}%)`}
+                  {gauge >= 100
+                    ? randomOverdrive
+                      ? '🎲 Random EX'
+                      : `EX: ${activeUlt.kanji} ${activeUlt.name}`
+                    : `Belt (${gauge}%)`}
                 </span>
               </button>
 
@@ -2052,17 +2222,30 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
                 type="button"
                 disabled={turn !== 'player' || auraActive}
                 onClick={handleActivateAura}
-                className={`col-span-2 min-h-[42px] rounded-2xl border-2 border-b-4 font-extrabold text-xs flex items-center justify-center gap-1.5 active:translate-y-[1px] transition-all ${
+                className={`min-h-[44px] px-2 rounded-2xl border-2 border-b-4 font-extrabold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 active:translate-y-[1px] transition-all ${
                   auraActive
                     ? 'bg-zinc-950 border-[#FFD21E] text-[#FFD21E]'
                     : 'bg-[#FFF7D6] hover:bg-[#FFD21E] border-zinc-950 text-zinc-950'
                 }`}
               >
-                <Sparkles className="w-4 h-4" />
-                <span>
-                  {auraActive
-                    ? `${equippedAura.name} ACTIVE (All Battle!)`
-                    : `Aura Buff · ${equippedAura.name} (Say "AURA"!)`}
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span className="truncate">
+                  {auraActive ? `${equippedAura.name} ON` : 'Aura Buff'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={turn !== 'player' || dragonModeOpen}
+                onClick={handleOpenDragonTransform}
+                className="min-h-[44px] px-2 rounded-2xl border-2 border-b-4 font-extrabold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 active:translate-y-[1px] transition-all disabled:opacity-50 text-white border-zinc-950 hover:brightness-110"
+                style={{
+                  background: `linear-gradient(135deg, ${TRANSFORM_DRAGONS[selectedDragonIdx].bodyDark}, ${TRANSFORM_DRAGONS[selectedDragonIdx].burstMid})`,
+                }}
+              >
+                <Flame className="w-4 h-4 shrink-0 text-[#fef08a]" />
+                <span className="truncate">
+                  Dragon Form (6s)
                 </span>
               </button>
             </div>
@@ -2152,13 +2335,29 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between px-0.5">
+                <div className="flex items-center justify-between gap-2 px-0.5">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">
                     Overdrive Cut-Ins (Belt 100%)
                   </span>
-                  <span className="text-[10px] font-mono font-bold text-zinc-500">
-                    {gauge}%
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRandomOverdrive((v) => !v);
+                        playRpgSfx('select', muted);
+                      }}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition-all ${
+                        randomOverdrive
+                          ? 'bg-rose-600 border-zinc-950 text-[#FFD21E]'
+                          : 'bg-zinc-100 border-zinc-300 text-zinc-600'
+                      }`}
+                    >
+                      🎲 Random: {randomOverdrive ? 'ON' : 'OFF'}
+                    </button>
+                    <span className="text-[10px] font-mono font-bold text-zinc-500">
+                      {gauge}%
+                    </span>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
                   {ultimateSkills.map((ult) => {
