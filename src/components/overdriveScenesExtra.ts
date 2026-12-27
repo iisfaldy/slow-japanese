@@ -1585,53 +1585,502 @@ export function renderExtraOverdriveScene(o: OverdriveRenderCtx): boolean {
   }
 
   // ------------------------------------------------------------------
-  // 13. ARMORED SUSANOO (Colossal Violet Spectral Samurai Cleave!)
+  // 13. ARMORED SUSANOO (Sculpted Cel-Shaded Horned Oni + Extending Blaze Blade!)
   // ------------------------------------------------------------------
   if (kind === 'susanoo') {
-    drawStreaks(ctx, t, '#5B21B6', '#E879F9', 420, 24);
+    // Rich animated crimson-violet sky with drifting chakra clouds (clean horizon)
+    drawStreaks(ctx, t, '#4C1D95', '#F472B6', 440, 22);
+    for (let c = 0; c < 4; c++) {
+      const cx = (((c * 118 + t * 24) % (EXTRA_CW + 120)) - 60);
+      const cy = 24 + (c % 2) * 18;
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 52, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     drawGround(ctx, '#A855F7', 0, '#0C031A');
 
-    // Towering Armored Susanoo giant behind Rider!
+    // Towering Armored Susanoo giant behind Rider (kept massive waist-up size!)
     const sx = 98;
+    const breathe = Math.sin(t * 7.2) * 1.6;
+    const raiseP = easeOutCubic(Math.min(1, u / 0.34));
+    const slashP = easeInOutQuad(Math.max(0, Math.min(1, (u - 0.34) / 0.26)));
+    const hit = u > 0.52;
+
+    // Helper for smooth sinuous anime flame licks (body + sword blaze)
+    const drawBlazeLick = (bx: number, by: number, w: number, h: number, seed: number, alpha = 0.85) => {
+      const sway = Math.sin(t * 22 + seed * 2.9) * (w * 0.35);
+      const flk = Math.sin(t * 26 + seed * 3.7) * (h * 0.24);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = seed % 2 === 0 ? '#A21CAF' : '#DB2777';
+      ctx.beginPath();
+      ctx.moveTo(bx - w * 0.5, by);
+      ctx.quadraticCurveTo(bx - w * 0.3, by - h * 0.55, bx + sway, by - h - flk);
+      ctx.quadraticCurveTo(bx + w * 0.35, by - h * 0.45, bx + w * 0.5, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#F9A8D4';
+      ctx.beginPath();
+      ctx.moveTo(bx - w * 0.24, by);
+      ctx.quadraticCurveTo(bx - w * 0.1, by - h * 0.38, bx + sway * 0.65, by - h * 0.68 - flk * 0.5);
+      ctx.quadraticCurveTo(bx + w * 0.16, by - h * 0.32, bx + w * 0.24, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
     ctx.save();
-    ctx.globalAlpha = 0.78;
-    ctx.fillStyle = '#6D28D9';
-    // Giant samurai shoulders & torso
-    ctx.fillRect(sx - 56, 56, 112, 104);
-    ctx.fillStyle = '#A855F7';
-    ctx.fillRect(sx - 44, 64, 88, 92);
-    // Horned spectral helmet
-    ctx.fillStyle = '#7E22CE';
-    ctx.fillRect(sx - 24, 24, 48, 36);
-    ctx.fillStyle = '#F5D0FE';
-    ctx.fillRect(sx - 34, 14, 18, 12);
-    ctx.fillRect(sx + 16, 14, 18, 12);
-    // Blazing eyes
-    ctx.fillStyle = '#FEF08A';
-    ctx.fillRect(sx - 12, 40, 8, 5);
-    ctx.fillRect(sx + 4, 40, 8, 5);
-    // Giant spectral Katana swing!
-    const swing = easeInOutQuad(Math.max(0, Math.min(1, (u - 0.28) / 0.34)));
+    // 1. Ambient purple-magenta Susanoo chakra blaze aura behind upper body
     ctx.save();
-    ctx.translate(sx + 38, 96);
-    ctx.rotate(lerp(-1.25, 0.58, swing));
-    ctx.fillStyle = '#C084FC';
-    ctx.fillRect(0, -10, 210, 20);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, -4, 216, 8);
+    ctx.globalCompositeOperation = 'lighter';
+    const auraG = ctx.createRadialGradient(sx, 86 + breathe, 14, sx, 86 + breathe, 95);
+    auraG.addColorStop(0, 'rgba(217, 70, 239, 0.36)');
+    auraG.addColorStop(0.55, 'rgba(147, 51, 234, 0.18)');
+    auraG.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    ctx.fillStyle = auraG;
+    ctx.fillRect(sx - 95, -8, 190, 175);
     ctx.restore();
+
+    for (let f = 0; f < 8; f++) {
+      const fx = sx - 46 + f * 13;
+      const fy = 68 + Math.abs(f - 3.5) * 4.5 + breathe;
+      drawBlazeLick(fx, fy, 15, 22 + (f % 3) * 8, f, 0.72);
+    }
+
+    // 2. Back Armored Right Gauntlet with sleek swept flame elbow-fin (matching anime reference!)
+    ctx.save();
+    ctx.translate(sx - 38, 82 + breathe);
+    ctx.rotate(lerp(0.28, 0.76, slashP));
+    ctx.strokeStyle = '#2E0829';
+    ctx.lineWidth = 2;
+
+    // Upper bicep curve
+    ctx.fillStyle = '#831843';
+    ctx.beginPath();
+    ctx.moveTo(-12, -2);
+    ctx.quadraticCurveTo(-20, 16, -15, 34);
+    ctx.lineTo(4, 32);
+    ctx.quadraticCurveTo(6, 14, 2, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sculpted forearm + tall hooked elbow-fin crest
+    ctx.fillStyle = '#9D174D';
+    ctx.beginPath();
+    ctx.moveTo(-16, 22);
+    ctx.quadraticCurveTo(-36, 4, -44, -22);
+    ctx.quadraticCurveTo(-29, -12, -25, -2);
+    ctx.quadraticCurveTo(-28, -22, -22, -32);
+    ctx.quadraticCurveTo(-12, -4, -6, 22);
+    ctx.lineTo(-2, 46);
+    ctx.quadraticCurveTo(-12, 52, -22, 45);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner swirl highlight on gauntlet
+    ctx.strokeStyle = '#DB2777';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(-14, 26, 7, 0.2, Math.PI * 1.4);
+    ctx.stroke();
+
+    // Clenched armored fist
+    ctx.fillStyle = '#701A75';
+    ctx.strokeStyle = '#2E0829';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-21, 38, 19, 14, 4);
+    ctx.fill();
+    ctx.stroke();
+    drawBlazeLick(-34, -14, 12, 22, 12, 0.85);
+    ctx.restore();
+
+    // 3. Sculpted Muscular Waist-Up Half-Body Torso fading smoothly into chakra mist
+    const torsoGrad = ctx.createLinearGradient(sx, 54, sx, EXTRA_GROUND_Y);
+    torsoGrad.addColorStop(0, '#9D174D');
+    torsoGrad.addColorStop(0.55, '#7E22CE');
+    torsoGrad.addColorStop(0.84, 'rgba(107, 33, 168, 0.45)');
+    torsoGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    ctx.fillStyle = torsoGrad;
+    ctx.strokeStyle = '#2E0829';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(sx - 38, 152);
+    ctx.quadraticCurveTo(sx - 42, 114, sx - 48, 82 + breathe);
+    ctx.quadraticCurveTo(sx - 32, 56 + breathe, sx, 56 + breathe);
+    ctx.quadraticCurveTo(sx + 32, 56 + breathe, sx + 48, 82 + breathe);
+    ctx.quadraticCurveTo(sx + 40, 114, sx + 34, 152);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark ink upper silhouette lines (leaving waist bottom blended cleanly into mist)
+    ctx.beginPath();
+    ctx.moveTo(sx - 39, 136);
+    ctx.quadraticCurveTo(sx - 44, 108, sx - 48, 82 + breathe);
+    ctx.quadraticCurveTo(sx - 32, 56 + breathe, sx, 56 + breathe);
+    ctx.quadraticCurveTo(sx + 32, 56 + breathe, sx + 48, 82 + breathe);
+    ctx.quadraticCurveTo(sx + 41, 108, sx + 36, 136);
+    ctx.stroke();
+
+    // Sculpted rounded pectoral muscles with top cel highlight
+    for (const dir of [-1, 1]) {
+      ctx.fillStyle = '#BE185D';
+      ctx.beginPath();
+      ctx.moveTo(sx + dir * 2, 66 + breathe);
+      ctx.quadraticCurveTo(sx + dir * 22, 62 + breathe, sx + dir * 35, 76 + breathe);
+      ctx.quadraticCurveTo(sx + dir * 32, 94 + breathe, sx + dir * 16, 94 + breathe);
+      ctx.quadraticCurveTo(sx + dir * 4, 94 + breathe, sx + dir * 2, 84 + breathe);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cel highlight crescent on upper pec
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(sx + dir * 17, 74 + breathe, 10, 4, dir * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Defined contoured abdominal segments fading gently toward waist mist
+    ctx.strokeStyle = '#3B0764';
+    ctx.lineWidth = 1.6;
+    for (let row = 0; row < 2; row++) {
+      const ay = 95 + row * 16 + breathe;
+      ctx.globalAlpha = row === 0 ? 0.92 : 0.65;
+      for (const dir of [-1, 1]) {
+        ctx.fillStyle = row === 0 ? '#9D174D' : '#86198F';
+        ctx.beginPath();
+        ctx.roundRect(sx + (dir === -1 ? -19 : 2), ay, 17, 13, 4);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Curved Spiked Pauldrons (smooth rounded deltoids + swept horn spikes)
+    ctx.strokeStyle = '#2E0829';
+    ctx.lineWidth = 2;
+    for (const dir of [-1, 1]) {
+      const px = sx + dir * 39;
+      const py = 70 + breathe;
+      ctx.fillStyle = '#A21CAF';
+      ctx.beginPath();
+      ctx.ellipse(px, py + 5, 19, 13, dir * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Deltoid muscle crease
+      ctx.strokeStyle = '#500724';
+      ctx.beginPath();
+      ctx.arc(px, py + 7, 12, 0.3, Math.PI - 0.3);
+      ctx.stroke();
+      ctx.strokeStyle = '#2E0829';
+
+      // Curved shoulder horn spike
+      ctx.fillStyle = '#DB2777';
+      ctx.beginPath();
+      ctx.moveTo(px - dir * 4, py - 3);
+      ctx.quadraticCurveTo(px + dir * 2, py - 15, px + dir * 10, py - 24);
+      ctx.quadraticCurveTo(px + dir * 11, py - 11, px + dir * 6, py - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      drawBlazeLick(px + dir * 3, py - 8, 12, 20, dir + 5, 0.85);
+    }
+
+    // 4. Swept Wild Flame Hair + Sculpted Horned Oni/Tengu Mask!
+    const hx = sx + 4;
+    const hy = 38 + breathe;
+    ctx.fillStyle = '#BE185D';
+    ctx.strokeStyle = '#2E0829';
+    ctx.lineWidth = 2;
+    // Dynamic curved hair locks swept back-left
+    ctx.beginPath();
+    ctx.moveTo(hx - 14, hy + 6);
+    ctx.quadraticCurveTo(hx - 34, hy - 4, hx - 42, hy - 18);
+    ctx.quadraticCurveTo(hx - 26, hy - 16, hx - 20, hy - 14);
+    ctx.quadraticCurveTo(hx - 28, hy - 25, hx - 30, hy - 34);
+    ctx.quadraticCurveTo(hx - 16, hy - 26, hx - 9, hy - 21);
+    ctx.quadraticCurveTo(hx - 4, hy - 33, hx + 4, hy - 35);
+    ctx.quadraticCurveTo(hx + 10, hy - 23, hx + 18, hy - 20);
+    ctx.quadraticCurveTo(hx + 22, hy - 8, hx + 19, hy + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sculpted Tengu/Oni skull jawline & cheek armor
+    ctx.fillStyle = '#9D174D';
+    ctx.beginPath();
+    ctx.moveTo(hx - 15, hy - 12);
+    ctx.quadraticCurveTo(hx + 2, hy - 17, hx + 18, hy - 10);
+    ctx.quadraticCurveTo(hx + 23, hy + 3, hx + 13, hy + 18);
+    ctx.quadraticCurveTo(hx + 2, hy + 22, hx - 10, hy + 18);
+    ctx.quadraticCurveTo(hx - 18, hy + 4, hx - 15, hy - 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Curved twin forehead Oni horns + Tengu nose ridge
+    ctx.fillStyle = '#F472B6';
+    for (const hOff of [-4, 8]) {
+      ctx.beginPath();
+      ctx.moveTo(hx + hOff - 2, hy - 10);
+      ctx.quadraticCurveTo(hx + hOff, hy - 18, hx + hOff + 3, hy - 22);
+      ctx.quadraticCurveTo(hx + hOff + 4, hy - 15, hx + hOff + 3, hy - 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#701A75';
+    ctx.beginPath();
+    ctx.moveTo(hx + 4, hy - 4);
+    ctx.lineTo(hx + 16, hy + 1);
+    ctx.lineTo(hx + 4, hy + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Fierce dark almond eye sockets with glowing golden irises
+    ctx.fillStyle = '#09090B';
+    ctx.beginPath();
+    ctx.moveTo(hx - 10, hy - 7);
+    ctx.lineTo(hx - 1, hy - 4);
+    ctx.lineTo(hx - 3, hy);
+    ctx.lineTo(hx - 11, hy - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(hx + 14, hy - 7);
+    ctx.lineTo(hx + 5, hy - 4);
+    ctx.lineTo(hx + 7, hy);
+    ctx.lineTo(hx + 15, hy - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillRect(hx - 6, hy - 5, 3, 2);
+    ctx.fillRect(hx + 9, hy - 5, 3, 2);
+
+    // Wide clenched Oni teeth grin!
+    ctx.fillStyle = '#09090B';
+    ctx.beginPath();
+    ctx.roundRect(hx - 5, hy + 6, 19, 9, 3);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(hx - 3, hy + 7, 15, 7, 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3B0764';
+    ctx.lineWidth = 1;
+    for (let tX = 0; tX < 4; tX++) {
+      ctx.beginPath();
+      ctx.moveTo(hx + tX * 4, hy + 7);
+      ctx.lineTo(hx + tX * 4, hy + 14);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(hx - 3, hy + 10.5);
+    ctx.lineTo(hx + 12, hy + 10.5);
+    ctx.stroke();
+
+    // 5. FULL Articulated Sword Arm (Shoulder -> Bicep -> Elbow + Fin -> Forearm Gauntlet -> Fist + Hilt!)
+    const shoulderX = sx + 38;
+    const shoulderY = 78 + breathe;
+    const raiseAngle = lerp(-1.85, -1.25, raiseP);
+    const armAngle = u < 0.34 ? raiseAngle : lerp(-1.25, 0.14, slashP);
+    const elbowLen = 28;
+    const forearmLen = 28;
+    const elbowX = shoulderX + Math.cos(armAngle - 0.32) * elbowLen;
+    const elbowY = shoulderY + Math.sin(armAngle - 0.32) * elbowLen;
+    const wristX = elbowX + Math.cos(armAngle + 0.18) * forearmLen;
+    const wristY = elbowY + Math.sin(armAngle + 0.18) * forearmLen;
+    const swordAngle = u < 0.34 ? lerp(-2.2, -1.55, raiseP) : lerp(-1.55, 0.24, slashP);
+    const bladeLen = Math.max(210, enemyX - wristX + 54);
+
+    // Upper armored bicep connecting solidly into right pauldron
+    ctx.save();
+    ctx.translate(shoulderX, shoulderY);
+    ctx.rotate(armAngle - 0.32);
+    ctx.fillStyle = '#9D174D';
+    ctx.strokeStyle = '#2E0829';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-6, -10);
+    ctx.quadraticCurveTo(elbowLen * 0.5, -12, elbowLen + 4, -8);
+    ctx.lineTo(elbowLen + 4, 8);
+    ctx.quadraticCurveTo(elbowLen * 0.5, 11, -6, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Cel highlight along upper bicep
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.32)';
+    ctx.beginPath();
+    ctx.ellipse(elbowLen * 0.45, -4, 9, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Sculpted Forearm Gauntlet + Hooked Flame Elbow-Fin Crest matching back arm
+    ctx.save();
+    ctx.translate(elbowX, elbowY);
+    ctx.rotate(armAngle + 0.18);
+    ctx.fillStyle = '#BE185D';
+    ctx.strokeStyle = '#2E0829';
+    ctx.lineWidth = 2;
+    // Rounded elbow armor plate
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Hooked elbow-fin crest
+    ctx.fillStyle = '#9D174D';
+    ctx.beginPath();
+    ctx.moveTo(-4, -8);
+    ctx.quadraticCurveTo(-18, -24, -12, -34);
+    ctx.quadraticCurveTo(-4, -22, 4, -9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Tapered forearm bracer
+    ctx.fillStyle = '#9D174D';
+    ctx.beginPath();
+    ctx.moveTo(-2, -9);
+    ctx.quadraticCurveTo(forearmLen * 0.5, -11, forearmLen + 2, -7);
+    ctx.lineTo(forearmLen + 2, 8);
+    ctx.quadraticCurveTo(forearmLen * 0.5, 11, -2, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Inner swirl highlight matching other arm
+    ctx.strokeStyle = '#F472B6';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(forearmLen * 0.5, 0, 5.5, 0.2, Math.PI * 1.45);
+    ctx.stroke();
+    ctx.restore();
+
+    // Clenched Armored Fist + Katana Hilt/Tsuba + Extending Blazing Spirit Katana
+    ctx.save();
+    ctx.translate(wristX, wristY);
+    ctx.rotate(swordAngle);
+
+    // Wrapped katana handle (behind & through clenched fist)
+    ctx.fillStyle = '#1E1B4B';
+    ctx.strokeStyle = '#09090B';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-22, -4, 34, 8, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Armored fist gripping the hilt (knuckles clearly drawn!)
+    ctx.fillStyle = '#701A75';
+    ctx.strokeStyle = '#2E0829';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-8, -9, 18, 18, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#2E0829';
+    ctx.lineWidth = 1.2;
+    for (let k = -5; k <= 4; k += 4.5) {
+      ctx.beginPath();
+      ctx.moveTo(k, -7);
+      ctx.lineTo(k, 7);
+      ctx.stroke();
+    }
+
+    // Golden-magenta ornate tsuba guard
+    ctx.fillStyle = '#F472B6';
+    ctx.strokeStyle = '#2E0829';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(10, -13, 6, 26, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sinuous Blazing Spirit Sword (outer magenta flame -> hot pink -> blazing white core!)
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = '#A21CAF';
+    ctx.beginPath();
+    ctx.moveTo(16, -12);
+    for (let bx = 28; bx <= bladeLen; bx += 18) {
+      const wave = Math.sin(t * 24 + bx * 0.13) * 4.5;
+      ctx.quadraticCurveTo(bx - 9, -15 - wave, bx, -12 + wave * 0.6);
+    }
+    ctx.lineTo(bladeLen + 20, 0);
+    for (let bx = bladeLen; bx >= 26; bx -= 18) {
+      const wave = Math.cos(t * 22 + bx * 0.13) * 4.5;
+      ctx.quadraticCurveTo(bx - 9, 14 + wave, bx - 16, 11 + wave * 0.6);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Mid hot pink plasma edge + smooth tapered katana white core
+    ctx.fillStyle = '#F472B6';
+    ctx.beginPath();
+    ctx.moveTo(18, -6);
+    ctx.lineTo(bladeLen - 4, -4);
+    ctx.lineTo(bladeLen + 14, 0);
+    ctx.lineTo(bladeLen - 4, 4);
+    ctx.lineTo(18, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(20, -2.5);
+    ctx.lineTo(bladeLen - 8, -1.8);
+    ctx.lineTo(bladeLen + 10, 0);
+    ctx.lineTo(bladeLen - 8, 1.8);
+    ctx.lineTo(20, 2.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Animated blaze tongues & drifting sparks dancing along the extended blade!
+    for (let f = 0; f < 9; f++) {
+      const fx = 28 + f * ((bladeLen - 34) / 9);
+      drawBlazeLick(fx, -5, 13, 18 + (f % 3) * 6, f + 20, 0.88);
+    }
+    ctx.restore();
+
+    // Swirling ground chakra blaze mist at Susanoo's waist
+    for (let m = 0; m < 8; m++) {
+      drawBlazeLick(sx - 46 + m * 13, EXTRA_GROUND_Y, 18, 16 + (m % 2) * 8, m + 40, 0.8);
+    }
     ctx.restore();
 
     drawRiderSprite(ctx, sx, EXTRA_GROUND_Y - 39, skin, weapon, t, { aura, shield, eyeSwordMode });
-    const hit = u > 0.54;
-    drawMonsterSprite(ctx, enemyX + (hit ? (u - 0.54) * 32 : 0), EXTRA_GROUND_Y - 30, enemy, t, {
+
+    drawMonsterSprite(ctx, enemyX + (hit ? (u - 0.52) * 32 : 0), EXTRA_GROUND_Y - 30, enemy, t, {
       scale: enemyScale,
       hurt: hit,
-      silhouette: u > 0.54 && u < 0.64,
+      silhouette: u > 0.52 && u < 0.62,
     });
+
+    // Sweeping vertical pink-white flame arc exploding upward over the enemy on cleave!
+    if (u > 0.42) {
+      const sp = Math.min(1, (u - 0.42) / 0.58);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.max(0, 1 - sp * 0.78);
+      ctx.strokeStyle = '#C026D3';
+      ctx.lineWidth = Math.max(3, 28 * (1 - sp * 0.55));
+      ctx.beginPath();
+      ctx.arc(enemyX - 18, EXTRA_GROUND_Y - 46, 56 + sp * 34, -1.6, 0.85);
+      ctx.stroke();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = Math.max(2, 12 * (1 - sp * 0.6));
+      ctx.beginPath();
+      ctx.arc(enemyX - 14, EXTRA_GROUND_Y - 46, 54 + sp * 32, -1.5, 0.75);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (hit) {
-      drawRing(ctx, enemyX, EXTRA_GROUND_Y - 26, 24 + ((u - 0.54) / 0.46) * 155, 16 + ((u - 0.54) / 0.46) * 110, '#E879F9', 1 - (u - 0.54) / 0.46, 4);
-      drawDebris(ctx, enemyX, EXTRA_GROUND_Y - 26, (u - 0.54) / 0.46, debris);
+      const ep = (u - 0.52) / 0.48;
+      drawRing(ctx, enemyX, EXTRA_GROUND_Y - 26, 24 + ep * 165, 16 + ep * 115, '#F472B6', 1 - ep, 4);
+      drawDebris(ctx, enemyX, EXTRA_GROUND_Y - 26, ep, debris);
     }
     drawBanner(ctx, 'ARMORED SUSANOO!!', '#F5D0FE');
     return true;
@@ -3331,14 +3780,46 @@ export function renderExtraOverdriveScene(o: OverdriveRenderCtx): boolean {
     const frozen = u >= 0.34 && u < 0.62;
     const shattered = u >= 0.62;
 
-    // Rider stands COMPLETELY STILL until the instant blue shatter slash!
-    drawRiderSprite(ctx, 64, EXTRA_GROUND_Y - 39, skin, weapon, 0, {
-      aura,
-      shield,
-      eyeSwordMode,
+    // Dragon + Rider Combo:
+    // 1) Rider waits poised & breathing (NOT stiff like a statue!) while Frost Dragon freezes enemy
+    // 2) Once frozen (u >= 0.44), Rider dashes across and lands 1 crisp blue shattering slash!
+    const rushP = u < 0.44 ? 0 : Math.min(1, (u - 0.44) / 0.18);
+    const swingP = u < 0.56 ? 0 : Math.min(1, (u - 0.56) / 0.12);
+    const riderX = shattered
+      ? lerp(enemyX - 24, enemyX + 54, easeOutCubic(Math.min(1, (u - 0.62) / 0.2)))
+      : lerp(64, enemyX - 24, easeInQuad(rushP));
+
+    const gRig = drawRiggedRider(ctx, riderX, EXTRA_GROUND_Y - 22, skin, {
+      hipY: u < 0.44 ? Math.sin(t * 5.2) * 1.2 : 1,
+      bodyLean: u < 0.44 ? 0.04 + Math.sin(t * 4) * 0.03 : shattered ? 0.38 : 0.45,
+      headTilt: u < 0.44 ? -0.05 : -0.15,
+      backShoulder: u < 0.44 ? -0.45 : -0.85,
+      backElbow: 0.45,
+      frontShoulder: u < 0.44 ? 0.55 + Math.sin(t * 5) * 0.08 : lerp(2.3, 1.05, swingP),
+      frontElbow: u < 0.44 ? 0.45 : lerp(0.32, 0.08, swingP),
+      backHip: u < 0.44 ? -0.25 : -0.58,
+      backKnee: -0.24,
+      frontHip: u < 0.44 ? 0.28 : 0.58,
+      frontKnee: u < 0.44 ? -0.22 : -0.38,
+      t,
+      scarfIntensity: u < 0.44 ? 1.15 : 2.2,
+      auraColor: u >= 0.44 ? '#38BDF8' : undefined,
+      handGlow: u >= 0.44 ? '#BAE6FD' : undefined,
     });
 
-    // Flying frost dragon sweeps overhead breathing freezing blizzard mist (u: 0..0.42)
+    // Radiant Ice-Blue Katana held cleanly in Rider's right hand!
+    ctx.save();
+    ctx.translate(gRig.rightHand.x, gRig.rightHand.y);
+    ctx.rotate(u < 0.44 ? 0.38 : lerp(-1.25, 0.72, swingP));
+    ctx.fillStyle = '#0369A1';
+    ctx.fillRect(-2, -2, 10, 4);
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(6, -3, 38, 6);
+    ctx.fillStyle = '#F0F9FF';
+    ctx.fillRect(8, -1.5, 34, 3);
+    ctx.restore();
+
+    // Flying frost dragon sweeps overhead breathing freezing blizzard mist (u: 0..0.48)
     if (u < 0.48) {
       const dp = easeInOutQuad(Math.min(1, u / 0.45));
       const drX = lerp(-60, 310, dp);

@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, FileJson, Headphones, Palette, Play, RotateCcw, XCircle } from 'lucide-react';
-import type { JlptLevel, JlptQuestion, OpenExamSummary } from '../types/lms';
+import { CheckCircle2, FileJson, Headphones, Palette, Play, RotateCcw, Volume2, XCircle } from 'lucide-react';
+import type { JlptLevel, OpenExamSummary } from '../types/lms';
 import { openSourceApi } from '../services/openSourceApi';
 import { JlptListeningLab } from './JlptListeningLab';
 import { shuffleJlptQuestion } from '../utils/quizShuffle';
+import { speakJapanese } from '../utils/japanese';
+import {
+  buildUnifiedListeningQuestions,
+  type UnifiedExamQuestion,
+} from '../utils/unifiedExamListening';
 import { UiCustomizerPanel } from './UiCustomizerPanel';
 import {
   alignClass,
@@ -27,7 +32,7 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
 }) => {
   const isMobile = layoutMode === 'mobile';
   const [level, setLevel] = useState<JlptLevel | 'ALL'>('N5');
-  const [source, setSource] = useState<'all' | 'exams' | 'daily' | 'generated' | 'listening'>('exams');
+  const [source, setSource] = useState<'unified' | 'all' | 'exams' | 'daily' | 'generated' | 'listening'>('unified');
   const [questionCount, setQuestionCount] = useState<15 | 30 | 50>(15);
   const [examsList, setExamsList] = useState<OpenExamSummary[]>([]);
   const [selectedExamId, setSelectedExamId] = useState<string>('');
@@ -37,11 +42,12 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
   const [customizerTarget, setCustomizerTarget] = useState<EditableSectionId>('exams_hero');
   const { getSection } = useUiLayoutCustomizer();
 
-  const [activeQuestions, setActiveQuestions] = useState<JlptQuestion[] | null>(null);
+  const [activeQuestions, setActiveQuestions] = useState<UnifiedExamQuestion[] | null>(null);
   const [qIdx, setQIdx] = useState(0);
   const [chosenOpt, setChosenOpt] = useState<number | null>(null);
-  const [history, setHistory] = useState<{ q: JlptQuestion; chosen: number; correct: boolean }[]>([]);
+  const [history, setHistory] = useState<{ q: UnifiedExamQuestion; chosen: number; correct: boolean }[]>([]);
   const [finished, setFinished] = useState(false);
+  const [slowAudio, setSlowAudio] = useState(false);
 
   useEffect(() => {
     openSourceApi
@@ -56,22 +62,55 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
     setLoading(true);
     setStatusMsg('');
     try {
+      const isUnified = !examIdOverride && source === 'unified';
+      const listeningCount = isUnified ? Math.max(4, Math.round(limit * 0.3)) : 0;
+      const writtenLimit = isUnified ? Math.max(5, limit - listeningCount) : limit;
+
       const res = await openSourceApi.getJlptQuestions(
         level,
-        examIdOverride ? 'exams' : source === 'listening' ? 'exams' : source,
-        limit,
+        examIdOverride
+          ? 'exams'
+          : source === 'listening' || source === 'unified'
+          ? 'all'
+          : source,
+        writtenLimit,
         examIdOverride
       );
-      if (!res.questions.length) {
+
+      const writtenQs: UnifiedExamQuestion[] = res.questions.map((q) => ({
+        ...shuffleJlptQuestion(q),
+        isListening: false,
+      }));
+      const listeningQs = isUnified ? buildUnifiedListeningQuestions(level, listeningCount) : [];
+      const combined = [...writtenQs, ...listeningQs];
+
+      if (!combined.length) {
         setStatusMsg('No questions found for that selection.');
         return;
       }
-      setActiveQuestions(res.questions.map(shuffleJlptQuestion));
+      setActiveQuestions(combined);
       setQIdx(0);
       setChosenOpt(null);
       setHistory([]);
       setFinished(false);
+      if (isUnified && listeningQs.length > 0) {
+        setStatusMsg(
+          `Ujian Gabungan siap: ${writtenQs.length} soal tertulis + ${listeningQs.length} soal Listening (聴解).`
+        );
+      }
     } catch (err) {
+      if (source === 'unified') {
+        const fallbackLs = buildUnifiedListeningQuestions(level, Math.min(10, limit));
+        if (fallbackLs.length) {
+          setActiveQuestions(fallbackLs);
+          setQIdx(0);
+          setChosenOpt(null);
+          setHistory([]);
+          setFinished(false);
+          setStatusMsg('Soal tertulis sedang offline — memuat sesi percobaan Listening (聴解).');
+          return;
+        }
+      }
       setStatusMsg(err instanceof Error ? err.message : 'Failed to load JLPT questions');
     } finally {
       setLoading(false);
@@ -86,7 +125,7 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
       try {
         const parsed = JSON.parse(String(reader.result));
         const arr = Array.isArray(parsed) ? parsed : parsed.questions || [];
-        const normalized: JlptQuestion[] = arr.map((item: Record<string, unknown>, idx: number) => ({
+        const normalized: UnifiedExamQuestion[] = arr.map((item: Record<string, unknown>, idx: number) => ({
           id: String(item.id || `imported_${idx}`),
           level: (String(item.level || 'N5').toUpperCase() as JlptLevel) || 'N5',
           source: 'daily-bank',
@@ -150,14 +189,45 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
     if (finished) {
       const correctCount = history.filter((h) => h.correct).length;
       const pct = Math.round((correctCount / activeQuestions.length) * 100);
+      const writtenHist = history.filter((h) => !h.q.isListening);
+      const listeningHist = history.filter((h) => h.q.isListening);
+      const writtenOk = writtenHist.filter((h) => h.correct).length;
+      const listeningOk = listeningHist.filter((h) => h.correct).length;
       return (
         <div className="max-w-2xl mx-auto bg-white rounded-3xl p-6 border border-zinc-200 space-y-5 pb-24 md:pb-8">
           <div className="text-center space-y-1">
-            <div className="text-xs font-semibold text-zinc-500">JLPT Practice Summary</div>
+            <div className="text-xs font-semibold text-zinc-500">
+              {listeningHist.length > 0 ? 'Unified JLPT + Listening Summary' : 'JLPT Practice Summary'}
+            </div>
             <h2 className="text-2xl font-bold text-zinc-900 tabular-nums">
               {correctCount} / {activeQuestions.length} Correct ({pct}%)
             </h2>
           </div>
+
+          {listeningHist.length > 0 && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-[#FAF9F5] border border-zinc-200 p-3 text-center">
+                <div className="text-[11px] font-bold text-zinc-500">Soal Tertulis (Written)</div>
+                <div className="text-lg font-extrabold text-zinc-900 tabular-nums mt-0.5">
+                  {writtenOk} / {writtenHist.length}{' '}
+                  <span className="text-xs font-semibold text-zinc-500">
+                    ({writtenHist.length ? Math.round((writtenOk / writtenHist.length) * 100) : 0}%)
+                  </span>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-center">
+                <div className="text-[11px] font-bold text-amber-800 inline-flex items-center gap-1">
+                  <Headphones className="w-3.5 h-3.5" /> Listening (聴解)
+                </div>
+                <div className="text-lg font-extrabold text-zinc-900 tabular-nums mt-0.5">
+                  {listeningOk} / {listeningHist.length}{' '}
+                  <span className="text-xs font-semibold text-amber-700">
+                    ({Math.round((listeningOk / listeningHist.length) * 100)}%)
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
             {history.map((item, i) => (
@@ -228,6 +298,55 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
         <div className="jp-font text-lg sm:text-xl font-bold text-zinc-950 py-2 leading-relaxed">
           {renderPromptWithUnderline(curr.question, curr.underline)}
         </div>
+
+        {curr.isListening && (
+          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-amber-900">
+                <Headphones className="w-4 h-4 text-amber-700" />
+                <span>Bagian Listening (聴解) — Putar Audio Percobaan</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSlowAudio((s) => !s)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                  slowAudio ? 'bg-zinc-900 text-[#FFD21E]' : 'bg-white text-zinc-700 border border-amber-200'
+                }`}
+              >
+                Kecepatan: {slowAudio ? '0.8x Lambat' : '1.0x Normal'}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (curr.listeningScriptJa) {
+                  speakJapanese(curr.listeningScriptJa, slowAudio ? 0.8 : 1.0);
+                }
+              }}
+              className="w-full py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-[#FFD21E] font-bold text-xs flex items-center justify-center gap-2"
+            >
+              <Volume2 className="w-4 h-4" />
+              <span>Putar / Ulangi Audio Jepang</span>
+            </button>
+            {chosenOpt !== null && curr.listeningLines && (
+              <div className="pt-2 border-t border-amber-200 space-y-1.5 text-xs">
+                <div className="font-bold text-amber-900">Transkrip Audio:</div>
+                {curr.listeningLines.map((line, idx) => (
+                  <div key={idx} className="text-zinc-800">
+                    <span className="font-mono font-bold text-amber-700 mr-1.5">{line.speaker}:</span>
+                    <span className="jp-font font-semibold">{line.ja}</span>
+                    <div className="text-zinc-500 text-[11px]">{line.en}</div>
+                  </div>
+                ))}
+                {curr.listeningExplanation && (
+                  <div className="pt-1 text-[11px] font-semibold text-emerald-800">
+                    {curr.listeningExplanation}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="space-y-2.5">
           {curr.options.map((opt, idx) => {
@@ -362,8 +481,9 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
 
         <div className="flex items-center gap-1 p-1 bg-zinc-100 rounded-xl overflow-x-auto no-scrollbar max-w-full">
           {[
+            { id: 'unified', label: isMobile ? 'Gabungan' : 'Ujian Gabungan (+Listening)' },
             { id: 'exams', label: isMobile ? 'Past Exams' : 'Past Open Exams' },
-            { id: 'listening', label: isMobile ? 'Listening' : 'Listening (聴解)' },
+            { id: 'listening', label: isMobile ? 'Listening' : 'Listening Lab (聴解)' },
             { id: 'generated', label: isMobile ? 'Mock Gen' : 'OpenJLPT Mock Generator' },
             { id: 'daily', label: isMobile ? 'Daily Bank' : 'Daily Bank (250)' },
             { id: 'all', label: isMobile ? 'Mix' : 'Combined Mix' },
@@ -372,13 +492,15 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
               key={opt.id}
               type="button"
               onClick={() =>
-                setSource(opt.id as 'all' | 'exams' | 'daily' | 'generated' | 'listening')
+                setSource(opt.id as 'unified' | 'all' | 'exams' | 'daily' | 'generated' | 'listening')
               }
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1 ${
                 source === opt.id ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
-              {opt.id === 'listening' && <Headphones className="w-3.5 h-3.5 text-amber-600" />}
+              {(opt.id === 'listening' || opt.id === 'unified') && (
+                <Headphones className="w-3.5 h-3.5 text-amber-600" />
+              )}
               <span>{opt.label}</span>
             </button>
           ))}
@@ -403,7 +525,9 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
           <div className={`space-y-1.5 flex flex-col ${alignClass(quizBanner.align)}`}>
             <div className="text-xs font-semibold text-[#FFD21E]">
               {quizBanner.badgeText ||
-                (source === 'exams'
+                (source === 'unified'
+                  ? 'Ujian Gabungan: Tertulis + Listening (聴解 Trial)'
+                  : source === 'exams'
                   ? 'yentownj Past Exam Archive'
                   : source === 'generated'
                   ? 'Unlimited OpenJLPT Mock Generator'
@@ -423,7 +547,12 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
               style={quizBanner.textColor ? { color: quizBanner.textColor, opacity: 0.82 } : undefined}
             >
               {quizBanner.caption ||
-                (source === 'generated'
+                (source === 'unified'
+                  ? `Menyatukan soal tertulis Kanji/Vocab/Grammar + sesi percobaan Listening (${Math.max(
+                      4,
+                      Math.round(questionCount * 0.3)
+                    )} audio soal) dalam 1 ujian`
+                  : source === 'generated'
                   ? 'Fresh randomized Kanji Reading, Vocab Cloze & Grammar questions generated live from OpenJLPT'
                   : `${questionCount} randomized questions from open-source JLPT datasets`)}
             </p>

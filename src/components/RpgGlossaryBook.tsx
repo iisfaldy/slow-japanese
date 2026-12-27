@@ -110,9 +110,20 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
 }) => {
   const [tab, setTab] = useState<BookTab>('swords');
   const [selectedSkill, setSelectedSkill] = useState<RiderSkill>(RIDER_SKILLS[0]);
+  const [animTime, setAnimTime] = useState(0.8);
   const previewRef = useRef<HTMLCanvasElement | null>(null);
   const n5Cleared = save.clearedStages.includes(35);
   const isMobile = layoutMode === 'mobile';
+
+  // Drive live ~12fps animation for Shield Armory & Weaponry Grimoire thumbnails
+  useEffect(() => {
+    if (tab !== 'shields' && tab !== 'swords') return;
+    const t0 = performance.now();
+    const id = window.setInterval(() => {
+      setAnimTime((performance.now() - t0) / 1000);
+    }, 85);
+    return () => window.clearInterval(id);
+  }, [tab]);
 
   // Live animated hero + shield + weapon + pet + aura preview!
   useEffect(() => {
@@ -278,7 +289,8 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
                       ctx,
                       RIDER_WEAPONS.find((w) => w.id === 'cursed-eye-sword') || RIDER_WEAPONS[0],
                       sz,
-                      save.eyeSwordMode
+                      save.eyeSwordMode,
+                      animTime
                     )
                   }
                 />
@@ -357,7 +369,8 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
                           ctx,
                           w,
                           sz,
-                          w.id === 'cursed-eye-sword' ? save.eyeSwordMode : 1
+                          w.id === 'cursed-eye-sword' ? save.eyeSwordMode : 1,
+                          animTime
                         )
                       }
                     />
@@ -373,6 +386,16 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
                       {w.weaponStyle === 'ganjang_flame' && (
                         <span className="px-1.5 py-0.5 rounded bg-orange-500/20 border border-orange-400/60 text-orange-300 text-[8px] font-extrabold shrink-0">
                           FIRE
+                        </span>
+                      )}
+                      {w.hasEye && (
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/60 text-rose-300 text-[8px] font-extrabold shrink-0">
+                          EYE
+                        </span>
+                      )}
+                      {w.animated && !w.hasEye && (
+                        <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 text-[8px] font-extrabold shrink-0">
+                          ANIM
                         </span>
                       )}
                     </div>
@@ -422,13 +445,20 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <div className="w-12 h-12 rounded-xl bg-zinc-950/75 border border-zinc-700 flex items-center justify-center">
-                      <MiniCanvas size={40} draw={(ctx, sz) => drawShieldIcon(ctx, sh, sz)} />
+                      <MiniCanvas size={40} draw={(ctx, sz) => drawShieldIcon(ctx, sh, sz, animTime)} />
                     </div>
-                    {eq && (
-                      <span className="w-5 h-5 rounded-full bg-[#FFD21E] text-zinc-950 flex items-center justify-center">
-                        <Check className="w-3 h-3" />
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {sh.shape !== 'none' && (
+                        <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 text-[8px] font-extrabold">
+                          ANIM
+                        </span>
+                      )}
+                      {eq && (
+                        <span className="w-5 h-5 rounded-full bg-[#FFD21E] text-zinc-950 flex items-center justify-center">
+                          <Check className="w-3 h-3" />
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="text-[11px] font-extrabold text-white leading-tight truncate">
                     {sh.name}

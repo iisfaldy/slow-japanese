@@ -28,10 +28,10 @@ const ELEMENT_TAG: Record<string, string> = {
 const TIER_LABEL: Record<RpgTier, string> = {
   KANA: 'Kana (2)',
   N5: 'N5 (5)',
-  N4: 'N4 (5)',
-  N3: 'N3 (5)',
-  N2: 'N2 (5)',
-  N1: 'N1 (5)',
+  N4: 'N4 (7)',
+  N3: 'N3 (7)',
+  N2: 'N2 (7)',
+  N1: 'N1 (7)',
 };
 
 export const RpgWorldMap: React.FC<RpgWorldMapProps> = ({ save, onStartStage }) => {
@@ -65,8 +65,8 @@ export const RpgWorldMap: React.FC<RpgWorldMapProps> = ({ save, onStartStage }) 
   const isCleared = save.clearedStages.includes(selected.id);
   const nextWave = getWaveForArea(save, selected);
   const isBossWave = nextWave >= selected.totalWaves;
-  const mapViewWidth = tierIslands.length * 48 + 10;
-  const mapPxWidth = tierIslands.length === 2 ? 420 : 980;
+  const mapViewWidth = tierIslands.length * 48 + 8;
+  const mapPxWidth = tierIslands.length === 2 ? 460 : Math.max(980, tierIslands.length * 195);
   const tierClearedCount = tierStages.filter((s) => save.clearedStages.includes(s.id)).length;
 
   useEffect(() => {
@@ -110,27 +110,34 @@ export const RpgWorldMap: React.FC<RpgWorldMapProps> = ({ save, onStartStage }) 
       </div>
 
       {/* Wide Scrollable Tier Archipelago */}
-      <div className="rounded-3xl overflow-hidden border-2 border-zinc-950 bg-[#0B3B66] shadow-[0_5px_0_#18181B]">
+      <div className="rounded-3xl overflow-hidden border-2 border-zinc-950 bg-[#165B8D] shadow-[0_5px_0_#18181B]">
         <div
           ref={scrollRef}
-          className="overflow-x-auto no-scrollbar relative"
+          className="overflow-x-auto no-scrollbar relative bg-[#165B8D]"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
-          <div className="relative h-[220px]" style={{ width: `${mapPxWidth}px`, minWidth: '100%' }}>
+          {/* Full-width ocean horizon stripes behind centered 2-island KANA or wide 5-island tiers */}
+          <div className="pointer-events-none absolute inset-0">
+            <div className="absolute left-0 right-0 top-[20%] h-1.5 bg-[#2980B9]/40" />
+            <div className="absolute left-0 right-0 top-[50%] h-1.5 bg-[#2980B9]/35" />
+            <div className="absolute left-0 right-0 top-[80%] h-1.5 bg-[#2980B9]/40" />
+          </div>
+
+          <div
+            className="relative h-[220px] mx-auto"
+            style={{ width: `${mapPxWidth}px`, minWidth: tierIslands.length === 2 ? undefined : '100%' }}
+          >
             <svg
               viewBox={`0 0 ${mapViewWidth} 68`}
               className="w-full h-full block"
               preserveAspectRatio="none"
             >
-              <rect x="0" y="0" width={mapViewWidth} height="68" fill="#165B8D" />
-              <rect x="0" y="14" width={mapViewWidth} height="2" fill="#2980B9" opacity="0.45" />
-              <rect x="0" y="34" width={mapViewWidth} height="2" fill="#2980B9" opacity="0.4" />
-              <rect x="0" y="54" width={mapViewWidth} height="2" fill="#2980B9" opacity="0.45" />
+              <rect x="0" y="0" width={mapViewWidth} height="68" fill="transparent" />
 
-              {/* Isolated Islands */}
+              {/* Isolated Islands (symmetrically centered around pin midpoints idx*48 + 28) */}
               {tierIslands.map((isl, idx) => {
-                const startX = idx * 48 + 4;
-                const d = `M${startX},44 L${startX + 8},16 L${startX + 34},14 L${startX + 43},34 L${startX + 38},54 L${startX + 10},56 Z`;
+                const startX = idx * 48 + 6;
+                const d = `M${startX},44 L${startX + 7},16 L${startX + 35},14 L${startX + 44},34 L${startX + 39},54 L${startX + 9},56 Z`;
                 return (
                   <path
                     key={isl.id}
@@ -156,7 +163,7 @@ export const RpgWorldMap: React.FC<RpgWorldMapProps> = ({ save, onStartStage }) 
 
             {/* Island Banner Labels */}
             {tierIslands.map((isl, idx) => {
-              const cx = idx * 48 + 26;
+              const cx = idx * 48 + 28;
               return (
                 <div
                   key={isl.id}

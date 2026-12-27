@@ -449,8 +449,8 @@ export function playOverdriveAudio(kind: UltimateKind, muted = false): () => voi
       at(3.05, () => sfxExplosion(0, false));
       break;
     case 'susanoo':
-      at(1.0, () => { sfxDragonRoar(0, 0.7); sfxEarthSmash(0.04, 1.0); });
-      at(2.25, () => { sfxSwordSlash(0, 0.65); sfxExplosion(0.12, true); });
+      at(1.0, () => { sfxDragonRoar(0, 0.7); sfxBurningFire(0.05, 1.35, 1.0); sfxEarthSmash(0.04, 1.0); });
+      at(1.85, () => { sfxSwordSlash(0, 0.62); sfxBurningFire(0.05, 1.0, 1.15); sfxExplosion(0.16, true); });
       break;
 
     // --- Energy / Chakra / Domain ---
@@ -646,6 +646,448 @@ export function playOverdriveAudio(kind: UltimateKind, muted = false): () => voi
         sfxExplosion(0.04, true);
         sfxElectricArc(0.08, 0.95, 1.25);
       });
+      break;
+
+    case 'portal_dragon':
+      // Panel 1: Incantation grimoire opens (1.80s)
+      at(1.8, () => {
+        sfxMysticChime(0, 587);
+        sfxMysticChime(0.25, 880);
+        sfxMysticChime(0.5, 1175);
+        sfxWindGust(0.1, 0.9);
+      });
+      // Panel 2: Dimensional Portal widens (4.20s)
+      at(4.2, () => {
+        beep(115, 54, 1.4, 'sawtooth', 0.11, 0);
+        sfxWindGust(0.1, 1.2);
+        sfxElectricArc(0.2, 0.95, 0.85);
+      });
+      // Panel 3: Slow majestic Dragon emergence out of vortex (7.20s–11.80s)
+      at(7.2, () => {
+        beep(90, 42, 1.8, 'triangle', 0.13, 0);
+        sfxElectricArc(0.15, 0.85, 0.95);
+        sfxDragonRoar(0.45, 0.78);
+      });
+      at(9.3, () => {
+        sfxWindGust(0, 1.1);
+        sfxDragonRoar(0.2, 0.92);
+        sfxElectricArc(0.35, 1.0, 1.15);
+      });
+      // Panel 4: Dramatic Zoom-In Dragon Eye stares into camera (11.80s–15.00s)
+      at(11.8, () => {
+        sfxMysticChime(0, 1568);
+        beep(140, 44, 0.95, 'triangle', 0.15, 0);
+      });
+      at(13.1, () => {
+        beep(85, 38, 1.1, 'sine', 0.12, 0);
+        sfxMysticChime(0.2, 1175);
+      });
+      // Panel 5: Charging annihilation core skyward (15.00s–17.20s)
+      at(15.0, () => {
+        playMp3(DRAGON_ELECTRIC_BLAST_MP3, 0.96, 0.86, activeAudios);
+        sfxElectricArc(0.15, 1.35, 1.2);
+      });
+      // Panel 6: Colossal Annihilation Beam blasts enemies (17.20s–20.00s)
+      at(17.2, () => {
+        sfxBeamBlast(0, 2.2, 0.9);
+        sfxDragonRoar(0.08, 0.84);
+        sfxExplosion(0.45, true);
+        sfxEarthSmash(0.6, 0.88);
+      });
+      at(18.2, () => {
+        sfxExplosion(0, true);
+        sfxRockCrack(0.18);
+      });
+      break;
+
+    case 'planetary_devastation':
+      // Gravity singularity launches skyward
+      at(1.2, () => {
+        sfxMysticChime(0, 440);
+        beep(120, 48, 1.2, 'sawtooth', 0.12, 0.1);
+      });
+      // 3D boulders ripping up and orbiting into sphere
+      at(2.8, () => {
+        playMp3(ROCK_QUAKE_MP3, 0.88, 0.95, activeAudios);
+        sfxRockCrack(0.2);
+        sfxEarthSmash(0.55, 0.85);
+      });
+      at(4.4, () => {
+        sfxRockCrack(0);
+        sfxWindGust(0.1, 1.1);
+        sfxEarthSmash(0.4, 0.9);
+      });
+      // Cataclysmic planetary slam & explosion
+      at(6.1, () => {
+        sfxEarthSmash(0, 1.3);
+        sfxExplosion(0.25, true);
+        sfxLightningStrike(0.35, true);
+      });
+      break;
+
+    case 'final_flash_3d':
+      // 3D camera sweep charging twin golden spheres
+      at(1.2, () => {
+        playMp3(SUPER_SAIYAN_AURA_MP3, 0.85, 0.92, activeAudios);
+        sfxElectricArc(0.25, 1.4, 1.05);
+      });
+      // Palms slam together firing Final Flash
+      at(3.7, () => {
+        sfxBeamBlast(0, 2.4, 1.05);
+        sfxLightningStrike(0.12, true);
+      });
+      // Outer space cut-out planet-curving supernova
+      at(5.5, () => {
+        sfxBeamBlast(0, 2.2, 0.86);
+        sfxExplosion(0.85, true);
+      });
+      break;
+
+    case 'starburst_gate':
+      // Hill of Swords reality gate opens
+      at(1.2, () => {
+        sfxMysticChime(0, 660);
+        sfxMysticChime(0.25, 990);
+        sfxWindGust(0.15, 0.95);
+      });
+      // 16-Hit Dual Blade Rush
+      for (let h = 0; h < 12; h++) {
+        at(3.4 + h * 0.24, () => sfxSwordSlash(0, 0.88 + (h % 4) * 0.14));
+      }
+      // Final X-Shatter finisher
+      at(6.6, () => {
+        sfxSwordSlash(0, 1.35);
+        sfxSwordSlash(0.08, 0.78);
+        sfxExplosion(0.22, true);
+      });
+      break;
+
+    case 'getsuga_tensho':
+      at(1.0, () => { sfxMysticChime(0, 988); sfxWindGust(0.08, 0.85); });
+      at(2.5, () => { sfxSwordSlash(0, 0.72); sfxBeamBlast(0.1, 1.8, 0.75); sfxExplosion(0.85, true); });
+      break;
+
+    case 'ishida_arrow':
+      at(1.0, () => { sfxMysticChime(0, 1175); sfxElectricArc(0.12, 0.7, 0.85); });
+      for (let i = 0; i < 10; i++) {
+        at(2.5 + i * 0.3, () => {
+          sfxSwordSlash(0, 1.5 + (i % 3) * 0.18);
+          beep(1650 - (i % 3) * 180, 420, 0.14, 'triangle', 0.06);
+        });
+      }
+      at(5.6, () => sfxExplosion(0, true));
+      break;
+
+    case 'shinji_bankai':
+      at(1.0, () => {
+        sfxMysticChime(0, 523);
+        sfxMysticChime(0.35, 659);
+        beep(140, 48, 1.25, 'triangle', 0.12, 0.15);
+      });
+      for (let i = 0; i < 7; i++) {
+        at(2.45 + i * 0.48, () => {
+          sfxSwordSlash(0, 0.9 + (i % 3) * 0.2);
+          sfxElectricArc(0.04, 0.24, 0.75);
+        });
+      }
+      at(5.6, () => { sfxExplosion(0, true); sfxEarthSmash(0.12, 0.85); });
+      break;
+
+    case 'ora_barrage':
+      at(0.95, () => {
+        playMp3(SUPER_SAIYAN_AURA_MP3, 0.65, 1.05, activeAudios);
+        sfxMysticChime(0, 880);
+      });
+      for (let i = 0; i < 14; i++) {
+        at(2.25 + i * 0.18, () => {
+          sfxRockCrack(0);
+          beep(240 + (i % 4) * 45, 70, 0.08, 'triangle', 0.09);
+        });
+      }
+      at(4.95, () => { sfxEarthSmash(0, 1.2); sfxExplosion(0.05, true); });
+      break;
+
+    case 'subzero_fatality':
+      at(0.95, () => { beep(120, 40, 0.65, 'sawtooth', 0.14); sfxMysticChime(0.1, 311); });
+      at(1.9, () => { sfxWaterSplash(0, 0.45); beep(1950, 980, 0.38, 'sine', 0.07); });
+      at(3.9, () => { sfxRockCrack(0); sfxEarthSmash(0.04, 1.2); sfxExplosion(0.1, true); });
+      break;
+
+    case 'united_states_smash':
+      at(1.0, () => { sfxMysticChime(0, 784); sfxWindGust(0.1, 0.9); });
+      at(2.3, () => { sfxWindGust(0, 1.6); sfxElectricArc(0.2, 1.1, 1.05); });
+      at(4.0, () => { sfxEarthSmash(0, 1.35); sfxExplosion(0.06, true); sfxLightningStrike(0.15, true); });
+      break;
+
+    case 'unlimited_void_3d':
+      at(1.0, () => { sfxMysticChime(0, 1318); sfxMysticChime(0.22, 1760); });
+      at(2.2, () => { beep(95, 220, 2.2, 'sine', 0.12); sfxWindGust(0.1, 1.4); });
+      at(5.0, () => { beep(140, 34, 1.1, 'triangle', 0.16); sfxExplosion(0.1, true); });
+      break;
+
+    case 'thunder_god_flash':
+      at(1.0, () => {
+        sfxSwordSlash(0, 1.3);
+        sfxSwordSlash(0.35, 1.45);
+        sfxElectricArc(0.5, 0.7, 0.9);
+      });
+      for (let i = 0; i < 4; i++) {
+        at(2.0 + i * 0.42, () => sfxLightningStrike(0, i === 3));
+      }
+      at(3.9, () => { sfxWindGust(0, 1.0); sfxExplosion(0.1, true); });
+      break;
+
+    case 'excalibur_caliburn':
+      at(1.0, () => { sfxMysticChime(0, 880); sfxMysticChime(0.25, 1318); });
+      at(2.4, () => { sfxBeamBlast(0, 2.6, 1.08); sfxExplosion(0.9, true); });
+      break;
+
+    case 'matrix_bullet_time':
+      at(1.0, () => { beep(420, 110, 0.95, 'sine', 0.11); sfxWindGust(0.1, 1.1); });
+      for (let i = 0; i < 5; i++) {
+        at(1.8 + i * 0.35, () => beep(180 + i * 35, 65, 0.18, 'triangle', 0.08));
+      }
+      at(3.8, () => { sfxEarthSmash(0, 1.1); sfxExplosion(0.08, true); });
+      break;
+
+    case 'five_dragon_wing_slash':
+      at(1.0, () => sfxDragonRoar(0, 1.08));
+      for (let d = 0; d < 5; d++) {
+        at(1.3 + d * 0.55, () => {
+          sfxSwordSlash(0, 1.0 + d * 0.08);
+          sfxWindGust(0.06, 0.45);
+          if (d === 2 || d === 4) sfxDragonRoar(0.08, 0.95 + d * 0.05);
+        });
+      }
+      at(4.65, () => sfxExplosion(0, true));
+      break;
+
+    case 'cero_espada':
+      at(0.95, () => { beep(220, 920, 1.4, 'sawtooth', 0.09); sfxMysticChime(0.2, 660); });
+      at(2.7, () => { sfxBeamBlast(0, 2.4, 0.92); sfxExplosion(0.5, true); });
+      break;
+
+    case 'kage_bunshin_barrage':
+      at(0.9, () => sfxWindGust(0, 0.55));
+      for (let c = 0; c < 8; c++) {
+        at(1.15 + c * 0.42, () => {
+          sfxSwordSlash(0, 1.1 + (c % 3) * 0.12);
+          beep(190 + c * 22, 85, 0.09, 'triangle', 0.08);
+        });
+      }
+      at(4.95, () => { sfxEarthSmash(0, 1.3); sfxExplosion(0.08, true); });
+      break;
+
+    case 'byakugan_twister':
+      at(1.0, () => { sfxMysticChime(0, 988); sfxWindGust(0.15, 2.8); });
+      for (let i = 0; i < 6; i++) {
+        at(1.5 + i * 0.48, () => beep(320 + i * 45, 720, 0.18, 'sine', 0.06));
+      }
+      at(5.1, () => sfxExplosion(0, true));
+      break;
+
+    case 'compass_demon_fist':
+      at(0.95, () => sfxMysticChime(0, 523));
+      for (let i = 0; i < 9; i++) {
+        at(1.35 + i * 0.36, () => {
+          beep(170 + (i % 3) * 40, 62, 0.1, 'sawtooth', 0.1);
+          sfxWindGust(0.04, 0.25);
+        });
+      }
+      at(5.1, () => { sfxEarthSmash(0, 1.25); sfxExplosion(0.06, true); });
+      break;
+
+    case 'spirit_bomb_galaxy':
+      at(0.9, () => { sfxMysticChime(0, 740); sfxWindGust(0.2, 2.4); });
+      at(3.6, () => { beep(240, 58, 1.2, 'sawtooth', 0.13); });
+      at(5.2, () => { sfxEarthSmash(0, 1.4); sfxExplosion(0.05, true); });
+      break;
+
+    case 'king_crimson_erase':
+      at(1.1, () => { beep(140, 42, 0.75, 'sawtooth', 0.16); });
+      at(2.1, () => { sfxWindGust(0, 1.2); beep(880, 220, 0.5, 'sine', 0.07); });
+      at(4.15, () => { sfxSwordSlash(0, 0.85); sfxExplosion(0.08, true); });
+      break;
+
+    case 'gum_gum_bajrang':
+      at(1.0, () => { sfxWindGust(0, 1.4); sfxElectricArc(0.2, 0.9, 1.0); });
+      at(2.4, () => { beep(110, 38, 1.6, 'sawtooth', 0.12); sfxLightningStrike(0.4, false); });
+      at(4.55, () => { sfxEarthSmash(0, 1.5); sfxExplosion(0.04, true); sfxLightningStrike(0.12, true); });
+      break;
+
+    case 'orbital_icbm_swarm':
+      for (let m = 0; m < 10; m++) {
+        at(1.05 + m * 0.25, () => {
+          beep(980, 260, 0.22, 'sine', 0.05);
+          sfxBurningFire(0.18, 0.35, 0.75);
+        });
+      }
+      at(4.2, () => { sfxBeamBlast(0, 1.9, 1.15); sfxExplosion(0.4, true); });
+      break;
+
+    case 'shadow_monarch_arise':
+      at(1.0, () => { beep(90, 42, 1.3, 'sawtooth', 0.14); sfxMysticChime(0.2, 392); });
+      at(2.5, () => { sfxDragonRoar(0, 0.82); sfxElectricArc(0.15, 0.9, 0.95); });
+      at(4.7, () => { sfxExplosion(0, true); sfxSwordSlash(0.1, 1.1); });
+      break;
+
+    case 'atomic_purple_flare':
+      at(1.0, () => sfxMysticChime(0, 1046));
+      at(2.0, () => { beep(180, 740, 1.1, 'sine', 0.09); sfxMysticChime(0.3, 1318); });
+      at(3.25, () => { sfxBeamBlast(0, 2.5, 0.95); sfxExplosion(0.2, true); });
+      break;
+
+    case 'celestial_meteor_sword':
+      at(1.0, () => { sfxMysticChime(0, 880); sfxMeteorFall(0.3); });
+      at(2.5, () => sfxWindGust(0, 1.5));
+      at(4.2, () => { sfxEarthSmash(0, 1.4); sfxSwordSlash(0.05, 0.78); sfxExplosion(0.1, true); });
+      break;
+
+    case 'chain_judgement_gate':
+      at(1.0, () => sfxMysticChime(0, 988));
+      for (let i = 0; i < 6; i++) {
+        at(1.4 + i * 0.42, () => {
+          sfxSwordSlash(0, 1.25 + (i % 2) * 0.15);
+          beep(1240, 620, 0.1, 'triangle', 0.07);
+        });
+      }
+      at(4.55, () => sfxExplosion(0, true));
+      break;
+
+    case 'sonic_boom_overdrive':
+      at(1.0, () => { sfxWindGust(0, 2.8); sfxElectricArc(0.2, 1.4, 0.95); });
+      for (let i = 0; i < 5; i++) {
+        at(1.6 + i * 0.48, () => beep(280 + i * 95, 760 + i * 120, 0.16, 'sawtooth', 0.06));
+      }
+      at(5.05, () => { sfxLightningStrike(0, true); sfxExplosion(0.04, true); });
+      break;
+
+    case 'crimson_flare_eclipse':
+      at(1.0, () => { sfxBurningFire(0, 2.8, 1.15); sfxDragonRoar(0.3, 0.95); });
+      for (let i = 0; i < 6; i++) {
+        at(1.5 + i * 0.46, () => sfxSwordSlash(0, 1.15 + (i % 3) * 0.1));
+      }
+      at(4.75, () => { sfxExplosion(0, true); sfxBurningFire(0.1, 1.0, 1.2); });
+      break;
+
+    case 'pdragon_solar_wyvern':
+      at(1.5, () => { sfxMysticChime(0, 784); sfxBurningFire(0.25, 1.8, 0.9); });
+      at(3.6, () => sfxWindGust(0, 1.6));
+      at(5.8, () => sfxDragonRoar(0, 1.05));
+      at(8.9, () => sfxMysticChime(0, 1175));
+      at(11.1, () => { sfxBeamBlast(0, 2.3, 1.1); sfxBurningFire(0, 2.2, 1.2); sfxExplosion(0.55, true); });
+      break;
+
+    case 'pdragon_abyss_leviathan':
+      at(1.5, () => { sfxMysticChime(0, 523); sfxWaterSplash(0.2, 1.6); });
+      at(3.5, () => sfxWaterSplash(0, 2.0));
+      at(5.8, () => sfxDragonRoar(0, 0.88));
+      at(8.9, () => sfxMysticChime(0, 988));
+      at(11.1, () => { sfxBeamBlast(0, 2.1, 0.95); sfxWaterSplash(0.1, 1.9); sfxExplosion(0.65, true); });
+      break;
+
+    case 'pdragon_storm_sovereign':
+      at(1.5, () => { sfxMysticChime(0, 880); sfxElectricArc(0.2, 1.4, 1.0); });
+      at(3.5, () => sfxElectricArc(0, 1.5, 1.1));
+      at(5.7, () => sfxDragonRoar(0, 1.12));
+      at(6.5, () => sfxDragonRoar(0, 0.95));
+      at(7.3, () => sfxDragonRoar(0, 1.22));
+      at(8.9, () => sfxElectricArc(0, 1.2, 1.2));
+      at(11.1, () => { sfxLightningStrike(0, true); sfxBeamBlast(0.1, 2.0, 1.1); sfxExplosion(0.6, true); });
+      break;
+
+    case 'pdragon_emerald_tempest':
+      at(1.5, () => { sfxMysticChime(0, 659); sfxWindGust(0.2, 2.0); });
+      at(3.6, () => sfxWindGust(0, 2.2));
+      at(5.8, () => sfxDragonRoar(0, 1.15));
+      at(8.9, () => sfxMysticChime(0, 1318));
+      for (let i = 0; i < 6; i++) {
+        at(11.1 + i * 0.28, () => sfxSwordSlash(0, 1.18 + (i % 3) * 0.12));
+      }
+      at(12.8, () => { sfxWindGust(0, 1.5); sfxExplosion(0.12, true); });
+      break;
+
+    case 'pdragon_titan_behemoth':
+      at(1.5, () => { sfxEarthSmash(0, 1.0); playMp3(ROCK_QUAKE_MP3, 0.65, 0.95); });
+      at(3.5, () => sfxEarthSmash(0, 1.15));
+      at(5.9, () => sfxDragonRoar(0, 0.76));
+      at(8.9, () => beep(120, 52, 0.9, 'sawtooth', 0.12));
+      at(11.1, () => { sfxEarthSmash(0, 1.55); sfxBurningFire(0.1, 1.4, 0.85); sfxExplosion(0.45, true); });
+      break;
+
+    case 'pdragon_glacier_seraph':
+      at(1.5, () => { sfxMysticChime(0, 1175); sfxWindGust(0.2, 1.6); });
+      at(3.5, () => sfxMysticChime(0, 1568));
+      at(5.8, () => sfxDragonRoar(0, 1.18));
+      at(8.9, () => sfxMysticChime(0, 1760));
+      at(11.2, () => { sfxSwordSlash(0, 0.92); sfxExplosion(0.35, true); sfxMysticChime(0.4, 2093); });
+      break;
+
+    case 'pdragon_void_specter':
+      at(1.5, () => { beep(120, 42, 1.6, 'sawtooth', 0.14); sfxMysticChime(0.2, 392); });
+      at(3.5, () => beep(180, 46, 1.4, 'sawtooth', 0.12));
+      at(5.8, () => sfxDragonRoar(0, 0.72));
+      at(8.9, () => sfxElectricArc(0, 1.2, 0.85));
+      at(11.1, () => { sfxBeamBlast(0, 2.2, 0.78); sfxExplosion(0.5, true); });
+      break;
+
+    case 'pdragon_mecha_nova':
+      at(1.5, () => { beep(440, 1320, 0.35, 'square', 0.07); sfxElectricArc(0.2, 1.2, 1.1); });
+      at(3.5, () => beep(880, 1760, 0.25, 'sine', 0.07));
+      at(5.8, () => sfxDragonRoar(0, 1.05));
+      for (let i = 0; i < 4; i++) {
+        at(8.9 + i * 0.25, () => beep(1400, 900, 0.08, 'square', 0.06));
+      }
+      at(11.1, () => { sfxBeamBlast(0, 2.4, 1.15); sfxLightningStrike(0.15, true); sfxExplosion(0.5, true); });
+      break;
+
+    case 'pdragon_sakura_ryujin':
+      at(1.5, () => { sfxMysticChime(0, 1046); sfxWindGust(0.2, 1.8); });
+      at(3.5, () => sfxMysticChime(0, 1318));
+      at(5.8, () => sfxDragonRoar(0, 1.08));
+      at(8.9, () => sfxMysticChime(0, 1568));
+      for (let i = 0; i < 5; i++) {
+        at(11.1 + i * 0.32, () => { sfxSwordSlash(0, 1.12); sfxMysticChime(0.05, 880 + i * 88); });
+      }
+      at(12.8, () => { sfxWindGust(0, 1.5); sfxExplosion(0.1, true); });
+      break;
+
+    case 'pdragon_chromatic_omega':
+      at(1.5, () => { sfxMysticChime(0, 1318); sfxElectricArc(0.2, 1.4, 1.05); });
+      at(3.5, () => sfxMysticChime(0, 1568));
+      at(5.8, () => sfxDragonRoar(0, 1.12));
+      at(8.9, () => sfxMysticChime(0, 1976));
+      for (let i = 0; i < 7; i++) {
+        at(11.0 + i * 0.2, () => { sfxMysticChime(0, 660 + i * 110); sfxSwordSlash(0.04, 1.2); });
+      }
+      at(12.5, () => { sfxBeamBlast(0, 2.0, 1.05); sfxLightningStrike(0.1, true); sfxExplosion(0.3, true); });
+      break;
+
+    case 'zolda_artillery_3d':
+      // Act I: heavy mech summon stomp & servo hum
+      at(0.2, () => { beep(95, 55, 1.2, 'sawtooth', 0.14); sfxEarthSmash(0.35, 1.15); });
+      at(1.1, () => sfxEarthSmash(0, 1.3));
+      // Act II: Weapon bay latches + 6 rapid tactical lock-on beeps!
+      at(1.85, () => { beep(240, 480, 0.25, 'square', 0.08); });
+      for (let i = 0; i < 6; i++) {
+        at(2.0 + i * 0.22, () => beep(1280 + i * 95, 1640 + i * 60, 0.09, 'square', 0.07));
+      }
+      // Act III: Non-stop gatling bursts + missile launches + staggered explosions + railgun snaps!
+      for (let g = 0; g < 16; g++) {
+        at(3.55 + g * 0.2, () => beep(180, 90, 0.06, 'sawtooth', 0.06));
+      }
+      for (let m = 0; m < 10; m++) {
+        at(3.6 + m * 0.32, () => sfxWindGust(0, 0.35));
+        at(4.15 + m * 0.3, () => sfxExplosion(0, m % 2 === 0));
+      }
+      for (let r = 0; r < 5; r++) {
+        at(3.75 + r * 0.65, () => sfxBeamBlast(0, 0.32, 1.35));
+      }
+      // Act IV: Simultaneous Omega Buster + Twin Railguns + final mega detonation!
+      at(7.2, () => { sfxBeamBlast(0, 2.7, 0.92); sfxElectricArc(0.1, 2.2, 1.25); });
+      at(7.55, () => sfxExplosion(0, true));
+      at(8.15, () => sfxExplosion(0, true));
+      at(8.95, () => { sfxEarthSmash(0, 1.6); sfxExplosion(0.1, true); });
       break;
 
     default:

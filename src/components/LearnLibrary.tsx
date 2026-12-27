@@ -4,10 +4,13 @@ import {
   BookOpen,
   Camera,
   Check,
+  Layers,
+  MapPin,
   Palette,
   PenTool,
   Search,
   Sparkles,
+  User,
   Volume2,
   X,
 } from 'lucide-react';
@@ -31,6 +34,15 @@ import { speakJapanese } from '../utils/japanese';
 import { KanjiFinder } from './KanjiFinder';
 import { LetterTracing } from './LetterTracing';
 import { VocabGrammarLibrary } from './VocabGrammarLibrary';
+import { JapaneseRomajiGuessGame } from './JapaneseRomajiGuessGame';
+import { PixelKanjiFlashcards } from './PixelKanjiFlashcards';
+import {
+  getScheduleGroupLabel,
+  getTodayScheduleGroup,
+  mergeWithScheduledKanji,
+  type KanjiScheduleFilter,
+  type ScheduledKanjiEntry,
+} from '../data/kanjiScheduleExpansion';
 import { NewStarburstBadge } from './NewStarburstBadge';
 import { UiCustomizerPanel } from './UiCustomizerPanel';
 import { useUiCustomizer } from '../utils/uiCustomizer';
@@ -42,7 +54,17 @@ import {
   useUiLayoutCustomizer,
 } from '../utils/uiLayoutCustomizer';
 
-export type LearnSubTab = 'hub' | 'hiragana' | 'katakana' | 'kanji' | 'finder' | 'tracing' | 'dictionary';
+export type LearnSubTab =
+  | 'hub'
+  | 'hiragana'
+  | 'katakana'
+  | 'kanji'
+  | 'finder'
+  | 'tracing'
+  | 'dictionary'
+  | 'names'
+  | 'prefectures'
+  | 'pixel_cards';
 
 interface TracingReturnTarget {
   tab: Exclude<LearnSubTab, 'tracing'>;
@@ -147,8 +169,10 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
 
   // Kanji Library state (OpenJLPT + KanjiAPI.dev)
   const [kanjiLevel, setKanjiLevel] = useState<JlptLevel>('N5');
+  const [kanjiScheduleFilter, setKanjiScheduleFilter] = useState<KanjiScheduleFilter>('today');
+  const todayKanjiGroup = useMemo(() => getTodayScheduleGroup(), []);
   const [kanjiSearch, setKanjiSearch] = useState('');
-  const [kanjiList, setKanjiList] = useState<KanjiEntry[]>([]);
+  const [kanjiList, setKanjiList] = useState<ScheduledKanjiEntry[]>([]);
   const [kanjiLoading, setKanjiLoading] = useState(false);
   const [kanjiError, setKanjiError] = useState('');
   const [selectedKanji, setSelectedKanji] = useState<KanjiEntry | null>(null);
@@ -209,14 +233,18 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
       .getKanjiList(kanjiLevel, 1300)
       .then((res) => {
         if (!active) return;
-        setKanjiList(res.items);
+        const merged = mergeWithScheduledKanji(res.items, kanjiLevel);
+        setKanjiList(merged);
         setSelectedKanji((prev) =>
-          prev && res.items.some((k) => k.kanji === prev.kanji) ? prev : null
+          prev && merged.some((k) => k.kanji === prev.kanji) ? prev : null
         );
       })
-      .catch((err) => {
+      .catch(() => {
         if (!active) return;
-        setKanjiError(err instanceof Error ? err.message : 'Failed to load Kanji library');
+        // Still display expanded curated scheduled kanji even if API is unavailable offline
+        const fallback = mergeWithScheduledKanji([], kanjiLevel);
+        setKanjiList(fallback);
+        setKanjiError('');
       })
       .finally(() => {
         if (active) setKanjiLoading(false);
@@ -354,8 +382,14 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
   };
 
   const filteredKanji = useMemo(() => {
+    const activeGroup = kanjiScheduleFilter === 'today' ? todayKanjiGroup : kanjiScheduleFilter;
+    const scheduleScoped =
+      kanjiScheduleFilter === 'all'
+        ? kanjiList
+        : kanjiList.filter((k) => k.scheduleGroup === activeGroup);
+
     const q = kanjiSearch.trim().toLowerCase().normalize('NFKC');
-    if (!q) return kanjiList;
+    if (!q) return scheduleScoped;
 
     const isAsciiWord = /^[a-z0-9\s'-]+$/i.test(q);
     const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -385,8 +419,8 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
       return 99;
     };
 
-    const scored: { k: KanjiEntry; score: number; meaningLen: number }[] = [];
-    for (const k of kanjiList) {
+    const scored: { k: ScheduledKanjiEntry; score: number; meaningLen: number }[] = [];
+    for (const k of scheduleScoped) {
       let best = k.kanji === q ? 0 : k.kanji.includes(q) ? 2 : 99;
       let bestMeaningLen = 999;
 
@@ -425,7 +459,7 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
     });
 
     return scored.map((s) => s.k);
-  }, [kanjiList, kanjiSearch]);
+  }, [kanjiList, kanjiSearch, kanjiScheduleFilter, todayKanjiGroup]);
 
   const jumpToTracing = (ch: string, returnTarget?: TracingReturnTarget) => {
     const first = Array.from(ch)[0] || ch;
@@ -959,6 +993,34 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
             ))}
           </div>
 
+          {/* Day-of-Week Kanji Rotation Schedule (Nuansa A: Sen–Kam, Nuansa B: Jum–Min) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {[
+                { id: 'today' as const, label: `Hari Ini (${todayKanjiGroup === 'A' ? 'Nuansa A' : 'Nuansa B'})` },
+                { id: 'A' as const, label: 'Sen–Kam · Nuansa A' },
+                { id: 'B' as const, label: 'Jum–Min · Nuansa B' },
+                { id: 'all' as const, label: `Semua (${kanjiList.length})` },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setKanjiScheduleFilter(opt.id)}
+                  className={`px-3 py-1 rounded-xl text-[11px] font-bold shrink-0 transition-colors ${
+                    kanjiScheduleFilter === opt.id
+                      ? 'bg-zinc-950 text-[#FFD21E]'
+                      : 'bg-zinc-100 text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-[10px] font-semibold text-zinc-500">
+              Jadwal hari ini: {getScheduleGroupLabel(todayKanjiGroup)}
+            </span>
+          </div>
+
           <div className="relative flex items-center">
             <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -1023,6 +1085,15 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
                     {learned && (
                       <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500" />
                     )}
+                    <span
+                      className={`absolute top-1 left-1 text-[8px] font-black px-1 rounded ${
+                        k.scheduleGroup === 'A'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-indigo-100 text-indigo-800'
+                      }`}
+                    >
+                      {k.scheduleGroup}
+                    </span>
                     <div className="jp-font text-xl font-extrabold text-zinc-950">{k.kanji}</div>
                     <div className="text-[9px] font-semibold text-zinc-500 truncate px-1 mt-0.5">
                       {k.meanings[0] || ''}
@@ -1274,6 +1345,88 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
               </div>
             </div>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab('names')}
+            className="relative text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-col justify-between gap-3 transition-all shadow-xs active:scale-[0.98]"
+          >
+            <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
+              <NewStarburstBadge label="GAME" bgColor="#0EA5E9" />
+            </div>
+            <div className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-sky-200 bg-gradient-to-br from-sky-100 via-blue-50 to-indigo-100">
+              <div className="flex flex-col items-center gap-1">
+                <User className="w-8 h-8 text-sky-700" />
+                <span className="jp-font text-sm font-black text-sky-900">田中・佐藤</span>
+              </div>
+            </div>
+            <div>
+              <div className="font-extrabold text-sm text-zinc-950 leading-snug">
+                Tebak Nama Jepang
+              </div>
+              <div className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+                40 nama marga, laki-laki & perempuan (ketik romaji)
+              </div>
+              <div className="text-[11px] font-bold mt-2 text-sky-700">
+                Mainkan Kuis →
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab('prefectures')}
+            className="relative text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-col justify-between gap-3 transition-all shadow-xs active:scale-[0.98]"
+          >
+            <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
+              <NewStarburstBadge label="GAME" bgColor="#10B981" />
+            </div>
+            <div className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-emerald-200 bg-gradient-to-br from-emerald-100 via-teal-50 to-cyan-100">
+              <div className="flex flex-col items-center gap-1">
+                <MapPin className="w-8 h-8 text-emerald-700" />
+                <span className="jp-font text-sm font-black text-emerald-900">北海道・京都</span>
+              </div>
+            </div>
+            <div>
+              <div className="font-extrabold text-sm text-zinc-950 leading-snug">
+                Tebak Prefektur Jepang
+              </div>
+              <div className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+                47 prefektur lengkap dari Hokkaido sampai Okinawa (romaji)
+              </div>
+              <div className="text-[11px] font-bold mt-2 text-emerald-700">
+                Mainkan Kuis →
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab('pixel_cards')}
+            className="relative col-span-2 lg:col-span-2 text-left rounded-3xl bg-[#0F172A] border-2 border-zinc-950 hover:border-[#FFD21E] p-4 flex flex-row items-center gap-4 transition-all shadow-xs active:scale-[0.98] text-white"
+          >
+            <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
+              <NewStarburstBadge label="NEW" bgColor="#F59E0B" />
+            </div>
+            <div className="relative w-24 h-24 rounded-2xl flex flex-col items-center justify-center shrink-0 overflow-hidden border-2 border-[#FACC15] bg-gradient-to-b from-sky-700 via-slate-800 to-amber-900">
+              <Layers className="w-8 h-8 text-[#FFD21E]" />
+              <span className="jp-font text-[11px] font-black text-white mt-1">火山・海</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-[#FFD21E] text-[10px] font-extrabold mb-1 border border-amber-400/30">
+                <span>10 Tema · 60 Kartu Pixel Art</span>
+              </div>
+              <div className="font-extrabold text-sm sm:text-base text-white leading-snug">
+                Pixel Kanji Flashcards
+              </div>
+              <div className="text-[11px] sm:text-xs text-slate-300 mt-0.5 leading-snug">
+                Kartu bergaya pixelated dengan latar scene penuh: Otomotif, Tempat Umum, Rumah, Cuaca, Musim, Makanan & lainnya
+              </div>
+              <div className="text-[11px] font-bold mt-2 text-[#FFD21E]">
+                Buka Koleksi Kartu →
+              </div>
+            </div>
+          </button>
         </div>
 
         <UiCustomizerPanel
@@ -1455,6 +1608,75 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
             onPracticeStroke={(kanjiChar) => jumpToTracing(kanjiChar, { tab: 'dictionary' })}
             layoutMode={layoutMode}
           />
+        </>
+      )}
+
+      {subTab === 'names' && (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setSubTab('hub')}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-xs font-bold text-zinc-900 flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Library</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('prefectures')}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:border-zinc-900 text-xs font-bold text-zinc-800"
+            >
+              Coba Prefektur →
+            </button>
+          </div>
+          <JapaneseRomajiGuessGame mode="names" onLogStudyMinutes={onLogStudyMinutes} />
+        </>
+      )}
+
+      {subTab === 'prefectures' && (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setSubTab('hub')}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-xs font-bold text-zinc-900 flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Library</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('names')}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:border-zinc-900 text-xs font-bold text-zinc-800"
+            >
+              Coba Nama Jepang →
+            </button>
+          </div>
+          <JapaneseRomajiGuessGame mode="prefectures" onLogStudyMinutes={onLogStudyMinutes} />
+        </>
+      )}
+
+      {subTab === 'pixel_cards' && (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setSubTab('hub')}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-xs font-bold text-zinc-900 flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Library</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('kanji')}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:border-zinc-900 text-xs font-bold text-zinc-800"
+            >
+              Kanji Library 漢
+            </button>
+          </div>
+          <PixelKanjiFlashcards />
         </>
       )}
 

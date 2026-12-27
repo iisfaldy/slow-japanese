@@ -17,6 +17,45 @@ import {
 import { drawRiggedRider } from '../utils/riderRig';
 import { drawChoppedMonster, renderExtraOverdriveScene } from './overdriveScenesExtra';
 import { playOverdriveAudio } from '../utils/rpgAudio';
+import {
+  HD_CH,
+  HD_CW,
+  PORTAL_DRAGON_DURATION_MS,
+  renderPortalDragonOverdrive,
+} from '../utils/portalDragonRenderer';
+import {
+  CINEMATIC_3D_DURATION_MS,
+  isCinematic3dKind,
+  renderCinematic3dOverdrive,
+} from '../utils/cinematic3dOverdrives';
+import {
+  ANIME_MOVIE_DURATION_MS,
+  isAnimeMovieKind,
+  renderAnimeMovieOverdrive,
+} from '../utils/animeMovie3dOverdrives';
+import {
+  SKY_OVERDRIVE_DURATION_MS,
+  isSkyOverdriveKind,
+  renderSkyOverdrive15,
+} from '../utils/skyOverdrives15';
+import {
+  PORTAL_DRAGON_10_DURATION_MS,
+  isPortalDragon10Kind,
+  renderPortalDragon10,
+} from '../utils/portalDragons10';
+import {
+  ZOLDA_ROBOT_3D_DURATION_MS,
+  renderZoldaRobot3d,
+} from '../utils/zoldaRobot3d';
+import {
+  CUSTOM_OVERDRIVE_3_DURATION_MS,
+  isCustomOverdrive3Kind,
+  renderCustomOverdrive3,
+} from '../utils/customOverdrives3';
+import {
+  OBSIDIAN_BULL_DRAGON_DURATION_MS,
+  renderObsidianBullDragon3d,
+} from '../utils/obsidianBullDragon3d';
 
 export const CUTSCENE_DURATION_MS = 4000;
 
@@ -327,6 +366,50 @@ const SKY_THEMES: Record<UltimateKind, [string, string, string]> = {
   rock_orbit_barrage: ['#24170A', '#6E4720', '#160F06'],
   glacier_dragon_slash: ['#021226', '#0A4270', '#020C1A'],
   kirin: ['#0A1C2E', '#1D3E53', '#070E18'],
+  portal_dragon: ['#070112', '#340A5C', '#0A0216'],
+  planetary_devastation: ['#0B0212', '#33082C', '#120416'],
+  final_flash_3d: ['#090701', '#422B04', '#120D02'],
+  starburst_gate: ['#090314', '#2E0B38', '#1A071E'],
+  getsuga_tensho: ['#070105', '#29040C', '#090205'],
+  ishida_arrow: ['#020B1F', '#072A5E', '#020919'],
+  shinji_bankai: ['#140212', '#3D0E26', '#1A0810'],
+  ora_barrage: ['#09031C', '#2E1065', '#14052E'],
+  subzero_fatality: ['#04060E', '#090D1C', '#04060E'],
+  united_states_smash: ['#020B24', '#1E3A8A', '#0F172A'],
+  unlimited_void_3d: ['#02010A', '#070316', '#02010A'],
+  thunder_god_flash: ['#070914', '#1E293B', '#0F172A'],
+  excalibur_caliburn: ['#040B1A', '#1E3A5F', '#091224'],
+  matrix_bullet_time: ['#010A05', '#021208', '#010A05'],
+  five_dragon_wing_slash: ['#03081C', '#152A63', '#221445'],
+  cero_espada: ['#020408', '#041C16', '#0D2F27'],
+  kage_bunshin_barrage: ['#1E1B4B', '#7C2D12', '#F59E0B'],
+  byakugan_twister: ['#020B18', '#0C2D48', '#164E63'],
+  compass_demon_fist: ['#16020A', '#4C0519', '#1E1B4B'],
+  spirit_bomb_galaxy: ['#020617', '#0C2D57', '#091B3A'],
+  king_crimson_erase: ['#120312', '#4D071A', '#09020F'],
+  gum_gum_bajrang: ['#09090B', '#2E1065', '#4C1D95'],
+  orbital_icbm_swarm: ['#020617', '#1E293B', '#9A3412'],
+  shadow_monarch_arise: ['#03010A', '#1E1B4B', '#3B0764'],
+  atomic_purple_flare: ['#020412', '#1E1B4B', '#31105E'],
+  celestial_meteor_sword: ['#04031A', '#1E1B4B', '#3730A3'],
+  chain_judgement_gate: ['#241403', '#78350F', '#B45309'],
+  sonic_boom_overdrive: ['#0C1445', '#1D4ED8', '#F59E0B'],
+  crimson_flare_eclipse: ['#0D0104', '#450A0A', '#7F1D1D'],
+  pdragon_solar_wyvern: ['#1F0702', '#7C2D12', '#F97316'],
+  pdragon_abyss_leviathan: ['#020B1C', '#0C4A6E', '#0284C7'],
+  pdragon_storm_sovereign: ['#06041A', '#1E1B4B', '#4F46E5'],
+  pdragon_emerald_tempest: ['#021810', '#064E3B', '#10B981'],
+  pdragon_titan_behemoth: ['#140905', '#451A03', '#EA580C'],
+  pdragon_glacier_seraph: ['#041529', '#0369A1', '#38BDF8'],
+  pdragon_void_specter: ['#03010A', '#2E1065', '#09090B'],
+  pdragon_mecha_nova: ['#020817', '#0F172A', '#06B6D4'],
+  pdragon_sakura_ryujin: ['#1E0515', '#831843', '#F472B6'],
+  pdragon_chromatic_omega: ['#090424', '#312E81', '#F59E0B'],
+  zolda_artillery_3d: ['#02120B', '#064E3B', '#16A34A'],
+  solar_ring_slash: ['#1A0702', '#7C2D12', '#EA580C'],
+  azure_icicle_13: ['#021024', '#075985', '#38BDF8'],
+  phantom_trio_blink: ['#05020F', '#1E1B4B', '#4C1D95'],
+  obsidian_bull_dragon: ['#04020B', '#2E1065', '#9333EA'],
 };
 
 export interface FinalVentCutsceneProps {
@@ -362,12 +445,38 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    canvas.width = CW;
-    canvas.height = CH;
+    const kind: UltimateKind = skill.ultimateKind || 'exclusive';
+    const isPortalDragon = kind === 'portal_dragon';
+    const isPortalDragon10 = isPortalDragon10Kind(kind);
+    const isZolda3d = kind === 'zolda_artillery_3d';
+    const isCin3d = isCinematic3dKind(kind);
+    const isAnimeMovie = isAnimeMovieKind(kind);
+    const isSky15 = isSkyOverdriveKind(kind);
+    const isCustom3 = isCustomOverdrive3Kind(kind);
+    const isObsidianBull = kind === 'obsidian_bull_dragon';
+    const isHdCanvas = isPortalDragon || isPortalDragon10 || isZolda3d || isCin3d || isAnimeMovie || isSky15 || isCustom3 || isObsidianBull;
+    const durationMs = isPortalDragon
+      ? PORTAL_DRAGON_DURATION_MS
+      : isPortalDragon10
+      ? PORTAL_DRAGON_10_DURATION_MS
+      : isZolda3d
+      ? ZOLDA_ROBOT_3D_DURATION_MS
+      : isCin3d
+      ? CINEMATIC_3D_DURATION_MS
+      : isAnimeMovie
+      ? ANIME_MOVIE_DURATION_MS
+      : isSky15
+      ? SKY_OVERDRIVE_DURATION_MS
+      : isCustom3
+      ? CUSTOM_OVERDRIVE_3_DURATION_MS
+      : isObsidianBull
+      ? OBSIDIAN_BULL_DRAGON_DURATION_MS
+      : CUTSCENE_DURATION_MS;
+    canvas.width = isHdCanvas ? HD_CW : CW;
+    canvas.height = isHdCanvas ? HD_CH : CH;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const kind: UltimateKind = skill.ultimateKind || 'exclusive';
     const stopAudio = playOverdriveAudio(kind, muted);
     const [skyTop, skyMid, skyBot] = SKY_THEMES[kind] || SKY_THEMES.exclusive;
     const cMain = skill.color || aura.primaryColor;
@@ -410,8 +519,149 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
     const render = (now: number) => {
       const elapsedMs = now - t0;
       const t = elapsedMs / 1000;
-      if (elapsedMs >= CUTSCENE_DURATION_MS) {
+      if (elapsedMs >= durationMs) {
         finish();
+        return;
+      }
+
+      if (isPortalDragon) {
+        renderPortalDragonOverdrive({
+          ctx,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+        });
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (isCin3d) {
+        renderCinematic3dOverdrive({
+          kind,
+          ctx,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+        });
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (isAnimeMovie) {
+        renderAnimeMovieOverdrive({
+          kind,
+          ctx,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+        });
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (isSky15) {
+        renderSkyOverdrive15({
+          kind,
+          ctx,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+        });
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (isPortalDragon10) {
+        renderPortalDragon10({
+          kind,
+          ctx,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+        });
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (isZolda3d) {
+        renderZoldaRobot3d({
+          ctx,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+        });
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (isCustom3) {
+        renderCustomOverdrive3({
+          kind,
+          ctx,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+        });
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (isObsidianBull) {
+        renderObsidianBullDragon3d({
+          ctx,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+        });
+        rafId = requestAnimationFrame(render);
         return;
       }
 
