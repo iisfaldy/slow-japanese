@@ -641,4 +641,125 @@
   animation: auraBannerSlash 1.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* =========================================================================
+   Retro CRT TV Turn-On STAGE CLEAR Highlight & Popup Sparkles
+   ========================================================================= */
+@keyframes tvPowerOnBand {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.08) scaleY(0.02);
+    filter: brightness(2.6);
+  }
+  18% {
+    opacity: 1;
+    transform: scaleX(1.04) scaleY(0.045);
+    filter: brightness(2.2);
+  }
+  42% {
+    opacity: 1;
+    transform: scaleX(1) scaleY(1.06);
+    filter: brightness(1.35);
+  }
+  64% {
+    opacity: 1;
+    transform: scaleX(1) scaleY(0.97);
+    filter: brightness(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1) scaleY(1);
+    filter: brightness(1);
+  }
+}
 
+@keyframes tvWhiteFlashLine {
+  0% {
+    opacity: 1;
+    transform: scaleX(0.12) scaleY(1);
+  }
+  25% {
+    opacity: 1;
+    transform: scaleX(1.06) scaleY(1.8);
+  }
+  60% {
+    opacity: 0.35;
+    transform: scaleX(1.1) scaleY(9);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.15) scaleY(14);
+  }
+}
+
+@keyframes stageClearBurstRing {
+  0% {
+    opacity: 0.95;
+    transform: scaleX(0.35) scaleY(0.12);
+  }
+  45% {
+    opacity: 0.85;
+    transform: scaleX(1.06) scaleY(1.18);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.22) scaleY(1.48);
+  }
+}
+
+@keyframes stageClearStarTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes stageClearActionsReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+}
+
+.tv-clear-band {
+  animation: tvPowerOnBand 0.44s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: center center;
+}
+
+.tv-clear-flash-line {
+  animation: tvWhiteFlashLine 0.44s ease-out forwards;
+  transform-origin: center center;
+}
+
+.stage-clear-burst {
+  animation: stageClearBurstRing 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: center center;
+}
+
+.stage-clear-star {
+  animation: stageClearStarTwinkle 0.95s steps(2, end) infinite;
+}
+
+.stage-clear-actions {
+  opacity: 0;
+  animation: stageClearActionsReveal 0.32s cubic-bezier(0.16, 1, 0.3, 1) 0.42s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-clear-band,
+  .tv-clear-flash-line,
+  .stage-clear-burst,
+  .stage-clear-star,
+  .stage-clear-actions {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

@@ -1,4 +1,5 @@
 // Pack 3: Crisp, richly detailed 160x100 procedural pixel scenes for the 10 new categories
+import { drawPack4FlashcardScene } from './pixelFlashcardArtPack4';
 const W = 160;
 const H = 100;
 
@@ -450,12 +451,29 @@ export function drawPack3FlashcardScene(ctx: CanvasRenderingContext2D, scene: st
     }
     case 'ear_side': {
       sky(ctx, '#E0F2FE', '#BAE6FD', '#7DD3FC', H);
-      // Friendly side profile ear close-up
-      circle(ctx, 80, 50, 28, '#FDBA74'); circle(ctx, 80, 50, 24, '#FED7AA');
-      ctx.strokeStyle = '#C2410C'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(80, 50, 16, -1.6, 1.8); ctx.stroke();
-      ctx.beginPath(); ctx.arc(84, 52, 8, -0.8, 2.2); ctx.stroke();
-      r(ctx, 32, 22, 28, 56, '#18181B'); // hair edge
+      // Clean side profile head with jawline, neck, smooth hairline & sculpted ear
+      r(ctx, 20, 68, 52, 32, '#FED7AA'); // neck base
+      poly(ctx, [[0, 0], [92, 0], [108, 22], [110, 56], [96, 86], [56, 92], [0, 86]], '#FED7AA');
+      // Hairline sweeping naturally around the ear (no black rectangle block!)
+      poly(ctx, [[0, 0], [94, 0], [88, 24], [62, 24], [52, 42], [46, 78], [0, 86]], '#18181B');
+      // Subtle cheek/jawline shading
+      ctx.strokeStyle = '#C2410C'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(106, 56); ctx.quadraticCurveTo(96, 84, 58, 90); ctx.stroke();
+      // Sculpted outer ear helix attached cleanly to head
+      ctx.fillStyle = '#FDBA74';
+      ctx.beginPath(); ctx.ellipse(76, 52, 18, 25, -0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#9A3412'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#FED7AA';
+      ctx.beginPath(); ctx.ellipse(75, 52, 14, 21, -0.1, 0, Math.PI * 2); ctx.fill();
+      // Inner helix fold, antihelix ridge & ear canal shadow
+      ctx.strokeStyle = '#C2410C'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(76, 48, 11, -1.7, 1.55); ctx.stroke();
+      ctx.beginPath(); ctx.arc(77, 50, 6.5, -1.1, 1.9); ctx.stroke();
+      ctx.fillStyle = '#9A3412';
+      ctx.beginPath(); ctx.ellipse(82, 54, 4, 6, 0.2, 0, Math.PI * 2); ctx.fill();
+      // Tragus flap & soft rounded earlobe
+      circle(ctx, 88, 55, 3.5, '#FED7AA');
+      circle(ctx, 73, 72, 6, '#FDBA74');
       return true;
     }
     case 'hand_palm': {
@@ -479,13 +497,27 @@ export function drawPack3FlashcardScene(ctx: CanvasRenderingContext2D, scene: st
       return true;
     }
     case 'foot_step': {
-      sky(ctx, '#F1F5F9', '#E2E8F0', '#CBD5E1', 78);
-      r(ctx, 0, 78, W, 22, '#86EFAC');
-      // Friendly side-profile bare foot with 5 neat toes!
-      r(ctx, 56, 22, 22, 42, '#FED7AA'); // ankle
-      poly(ctx, [[56, 52], [86, 52], [116, 68], [116, 76], [48, 76], [48, 62]], '#FED7AA', '#C2410C');
-      circle(ctx, 114, 71, 6, '#FDBA74');
-      circle(ctx, 56, 68, 9, '#FDBA74');
+      sky(ctx, '#ECFDF5', '#D1FAE5', '#A7F3D0', H);
+      // Clean centered bare foot styled to match hand_palm with 5 distinct shaded toes!
+      r(ctx, 64, 72, 32, 20, '#FDBA74'); // lower ankle/heel pad
+      circle(ctx, 80, 66, 20, '#FED7AA'); // sole ball / arch
+      r(ctx, 60, 44, 40, 26, '#FED7AA');
+      // Subtle arch contour shading
+      ctx.strokeStyle = '#C2410C'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(64, 62); ctx.quadraticCurveTo(80, 58, 96, 62); ctx.stroke();
+      // 5 distinct realistic toes (big toe -> pinky toe) with tiny toenails
+      const toes: [number, number, number, number][] = [
+        [56, 22, 12, 24], // big toe
+        [69, 24, 9, 22],  // 2nd toe
+        [79, 27, 8, 20],  // 3rd toe
+        [88, 31, 8, 17],  // 4th toe
+        [97, 36, 7, 14],  // pinky toe
+      ];
+      for (const [tx, ty, tw, th] of toes) {
+        r(ctx, tx, ty, tw, th, '#FED7AA');
+        r(ctx, tx, ty, tw, 2, '#FDBA74');
+        r(ctx, tx + 2, ty + 2, Math.max(3, tw - 4), 5, '#FCE7F3'); // toenail
+      }
       return true;
     }
     case 'heart_chest': {
@@ -526,6 +558,6 @@ export function drawPack3FlashcardScene(ctx: CanvasRenderingContext2D, scene: st
     }
 
     default:
-      return false;
+      return drawPack4FlashcardScene(ctx, scene);
   }
 }

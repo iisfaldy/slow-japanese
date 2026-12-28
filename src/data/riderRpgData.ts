@@ -10,6 +10,10 @@ import {
   EXTRA_OVERRIDES_3,
   EXTRA_WEAPONS_PACK3,
 } from './riderExpansionPack3';
+import {
+  EXTRA_ARMORS_PACK4,
+  EXTRA_WEAPONS_PACK4,
+} from './riderExpansionPack4';
 
 export type RiderElement = 'none' | 'fire' | 'water' | 'river' | 'wood' | 'wind' | 'lightning' | 'earth';
 export type RpgTier = 'KANA' | 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
@@ -203,6 +207,7 @@ export type WeaponStyle =
   | 'greatsword_2h'
   | 'ganjang_flame'
   | 'cursed_eye'
+  | 'cursed_eye_classic'
   | 'bow'
   | 'axe'
   | 'pistol'
@@ -224,6 +229,35 @@ export type WeaponStyle =
   | 'twin_dagger'
   | 'mace'
   | 'gauntlet';
+
+export type BladeVariant =
+  | 'eclipse_triangle'
+  | 'eclipse_classic'
+  | 'crystal_fork'
+  | 'sabre'
+  | 'serrated_void'
+  | 'thorn_emerald'
+  | 'frost_runeblade'
+  | 'royal_jewel'
+  | 'rainbow'
+  | 'jagged_energy'
+  | 'flamberge'
+  | 'rapier'
+  | 'katana'
+  | 'claymore'
+  | 'gear_greatsword'
+  | 'axe_single'
+  | 'axe_double'
+  | 'axe_winged'
+  | 'axe_skull'
+  | 'axe_flame'
+  | 'axe_crystal'
+  | 'axe_saw'
+  | 'bow_recurve'
+  | 'spear_vortex'
+  | 'spear_volt'
+  | 'spear_glaive'
+  | 'spear_diamond';
 
 export type DragonVariant = 'cosmic' | 'cute' | 'castle' | 'horned' | 'wyvern' | 'frost';
 export type HornStyle = 'twin_curved' | 'crown_tall' | 'stubby' | 'spiked';
@@ -285,6 +319,7 @@ export interface RiderWeapon {
   name: string;
   mode: 'fist' | 'hiragana' | 'katakana' | 'bait_dual' | 'dual' | 'thunder';
   weaponStyle?: WeaponStyle;
+  bladeVariant?: BladeVariant;
   hasEye?: boolean;
   eyeColor?: string;
   animated?: boolean;
@@ -1429,6 +1464,7 @@ export const RIDER_SKINS: RiderSkin[] = [
   },
   ...EXTRA_ARMORS_50,
   ...EXTRA_ARMORS_PACK3,
+  ...EXTRA_ARMORS_PACK4,
 ];
 
 // ---------------------------------------------------------------------------
@@ -2198,6 +2234,7 @@ export const RIDER_WEAPONS: RiderWeapon[] = [
   },
   ...EXTRA_WEAPONS_100,
   ...EXTRA_WEAPONS_PACK3,
+  ...EXTRA_WEAPONS_PACK4,
 ];
 
 export function getUpgradeCost(_weaponId: string, currentPlus: number): ForgeRecipe {

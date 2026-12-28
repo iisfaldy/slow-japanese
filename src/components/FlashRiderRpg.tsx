@@ -165,6 +165,56 @@ const ELEMENT_LABEL: Record<string, string> = {
   none: 'Neutral',
 };
 
+function normalizeVoicePhrase(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[-_/+]+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\bzero\b/g, 'cero')
+    .replace(/\bjolda\b|\bsolda\b/g, 'zolda')
+    .replace(/\bsusano\b/g, 'susanoo')
+    .replace(/\bkamehameha\b/g, 'kamehame')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function findOverdriveSkillByVoice(rawQuery: string): RiderSkill | null {
+  const q = normalizeVoicePhrase(rawQuery);
+  if (!q) return null;
+  const ults = RIDER_SKILLS.filter((s) => s.isExclusive);
+  // 1) Exact match or direct substring against normalized name / reading / kanji
+  for (const sk of ults) {
+    const nName = normalizeVoicePhrase(sk.name);
+    const nRead = normalizeVoicePhrase(sk.reading);
+    if (nName === q || nRead === q || sk.kanji === rawQuery.trim()) return sk;
+  }
+  for (const sk of ults) {
+    const nName = normalizeVoicePhrase(sk.name);
+    const nRead = normalizeVoicePhrase(sk.reading);
+    if (nName.includes(q) || q.includes(nName) || nRead.includes(q) || rawQuery.includes(sk.kanji)) {
+      return sk;
+    }
+  }
+  // 2) Best word-overlap match (tolerates minor speech-to-text misses)
+  const qWords = q.split(' ').filter((w) => w.length >= 2);
+  let bestSkill: RiderSkill | null = null;
+  let bestScore = 0;
+  for (const sk of ults) {
+    const hay = `${normalizeVoicePhrase(sk.name)} ${normalizeVoicePhrase(sk.reading)} ${sk.id.replace('ult-', '').replace(/-/g, ' ')}`;
+    const hayWords = hay.split(' ');
+    let hits = 0;
+    for (const w of qWords) {
+      if (hayWords.some((hw) => hw.includes(w) || w.includes(hw))) hits += 1;
+    }
+    const score = hits > 0 ? hits / Math.max(1, qWords.length) + hits * 0.1 : 0;
+    if (hits >= 1 && score > bestScore) {
+      bestScore = score;
+      bestSkill = sk;
+    }
+  }
+  return bestScore >= 0.6 ? bestSkill : null;
+}
+
 function buildWaveVisuals(list: MonsterSpecies[], isBossWave: boolean): ActiveEnemyVisual[] {
   const slots = getEnemySlotPositions(list.length);
   return list.map((sp, i) => ({
@@ -178,6 +228,7 @@ function buildWaveVisuals(list: MonsterSpecies[], isBossWave: boolean): ActiveEn
     lunge: 0,
     rooted: false,
     defeated: false,
+    deathProgress: 0,
   }));
 }
 
@@ -215,6 +266,8 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     skill: RiderSkill;
     enemy: MonsterSpecies;
   } | null>(null);
+  const battleBgmRef = useRef<HTMLAudioElement | null>(null);
+  const overdriveAudiosRef = useRef<HTMLAudioElement[] | null>(null);
   const [unlockedBaitBanner, setUnlockedBaitBanner] = useState(false);
   const [enemiesUi, setEnemiesUi] = useState<ActiveEnemyVisual[]>([]);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
@@ -239,6 +292,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
   const [xpEarned, setXpEarned] = useState(0);
   const [leveledUp, setLeveledUp] = useState(false);
   const [waveBanner, setWaveBanner] = useState<string | null>(null);
+  const [stageClearOverlay, setStageClearOverlay] = useState<'none' | 'tv_clear'>('none');
 
   // Voice skills state (Web Speech API)
   const speechSupported = useMemo(() => Boolean(getSpeechCtor()), []);
@@ -250,6 +304,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const finalVentAfterRef = useRef<(() => void) | null>(null);
+  const killSlowMoRef = useRef(false);
   const rafRef = useRef<number | null>(null);
   const timeoutsRef = useRef<number[]>([]);
   const vulnerableRef = useRef(false);
@@ -392,6 +447,79 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
 
   useEffect(() => () => clearScheduledTimers(), [clearScheduledTimers]);
 
+  // Preload custom battle BGM & 3 simultaneous Overdrive audio tracks once
+  useEffect(() => {
+    const bgm = new Audio(
+      '/assets/aistudio/audio-suara-musik-bertarung-melawan-musuh-di-area-savana_0025ef41.mp3'
+    );
+    bgm.loop = true;
+    bgm.volume = 0.42;
+    bgm.preload = 'auto';
+    battleBgmRef.current = bgm;
+
+    const odTracks = [
+      '/assets/aistudio/audio-suara-hero-jurus-kemenangan-instrumen-prefer-gitar_hyLoIl5j_8dff6943.mp3',
+      '/assets/aistudio/audio-suara-kamen-rider_Sdyk7Sia_8c1064e9.mp3',
+      '/assets/aistudio/audio-nada-notifikasi-tanda-akan-menang-notifikasi-jurus_e62cb93f.mp3',
+    ].map((src, i) => {
+      const a = new Audio(src);
+      a.preload = 'auto';
+      a.volume = i === 0 ? 0.65 : i === 1 ? 0.92 : 0.78;
+      return a;
+    });
+    overdriveAudiosRef.current = odTracks;
+
+    return () => {
+      bgm.pause();
+      bgm.currentTime = 0;
+      battleBgmRef.current = null;
+      for (const a of odTracks) {
+        a.pause();
+        a.currentTime = 0;
+      }
+      overdriveAudiosRef.current = null;
+    };
+  }, []);
+
+  // Stop battle BGM & fire all 3 Overdrive tracks together when Overdrive begins;
+  // resume looping battle BGM whenever fighting enemies outside Overdrive.
+  useEffect(() => {
+    const bgm = battleBgmRef.current;
+    const odTracks = overdriveAudiosRef.current;
+    if (!bgm || !odTracks) return;
+
+    const isOverdrive = Boolean(finalVent);
+
+    if (isOverdrive) {
+      bgm.pause();
+      if (isVisible && !muted) {
+        for (const a of odTracks) {
+          a.pause();
+          a.currentTime = 0;
+          a.play().catch(() => {});
+        }
+      } else {
+        for (const a of odTracks) {
+          a.pause();
+        }
+      }
+      return;
+    }
+
+    // Stop any lingering overdrive tracks when cutscene ends / is muted
+    for (const a of odTracks) {
+      a.pause();
+      a.currentTime = 0;
+    }
+
+    if (isVisible && screen === 'battle' && !muted) {
+      bgm.play().catch(() => {});
+    } else {
+      bgm.pause();
+      if (screen !== 'battle') bgm.currentTime = 0;
+    }
+  }, [finalVent, isVisible, muted, screen]);
+
   const recordEncounter = useCallback((speciesIds: string[]) => {
     setSave((prev) => {
       const merged = Array.from(new Set([...prev.encounteredMonsters, ...speciesIds]));
@@ -447,8 +575,10 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
 
     let last = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      const rawDt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
+      const slowMo = killSlowMoRef.current;
+      const dt = slowMo ? rawDt * 0.08 : rawDt;
       const s = sceneRef.current;
       s.time += dt;
 
@@ -463,6 +593,12 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       for (const en of s.enemies) {
         en.lunge = Math.max(0, en.lunge - dt * 3.8);
         en.hurt = Math.max(0, en.hurt - dt * 2.6);
+        if (en.defeated) {
+          const dp = en.deathProgress ?? 0;
+          if (dp < 1) {
+            en.deathProgress = Math.min(1, dp + (slowMo ? rawDt * 0.38 : rawDt * 2.8));
+          }
+        }
       }
 
       if (s.fx) {
@@ -482,7 +618,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       for (let i = s.popups.length - 1; i >= 0; i--) {
         const pop = s.popups[i];
         pop.y += pop.vy * dt;
-        pop.vy *= 0.94;
+        pop.vy *= slowMo ? 0.992 : 0.94;
         pop.life -= dt;
         if (pop.life <= 0) s.popups.splice(i, 1);
       }
@@ -508,6 +644,8 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     const visuals = buildWaveVisuals(list, isBossWave);
 
     playRpgSfx('henshin', muted);
+    killSlowMoRef.current = false;
+    setStageClearOverlay('none');
     setActiveStage(stage);
     setWave(waveNumber);
     setRiderMaxHp(computedMaxHp);
@@ -565,9 +703,13 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     waveNumber: number,
     defeatedSpecies: MonsterSpecies[],
     finalCombo: number,
-    delayMs = 820
+    _delayMs = 2500
   ) => {
-    playRpgSfx('victory', muted);
+    // Trigger exact 2.5s ultra slow-motion defeat freeze-drift before sudden TV-on STAGE CLEAR!
+    killSlowMoRef.current = true;
+    setTurn('anim');
+    setBattleLog('FINAL BLOW! Ultra slow-motion...');
+
     const isBossWave = waveNumber >= stage.totalWaves;
     const xEarned = isBossWave
       ? stage.xpReward
@@ -652,17 +794,23 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     }
     if (equippedChanges.length > 0) {
       setAutoEquipNotice(`Auto-Equip: ${equippedChanges.join(' · ')}`);
-      schedule(() => setAutoEquipNotice(null), 5000);
+      schedule(() => setAutoEquipNotice(null), 6500);
     }
 
     onLogStudyMinutes?.(3);
     onSaveHighScore?.(stage.id * 30 + waveNumber * 20 + finalCombo * 15);
+    // Exact 2.5s slow-motion -> sudden TV Turn-On "STAGE CLEAR" highlight!
     schedule(() => {
+      killSlowMoRef.current = false;
       sceneRef.current.fx = null;
       sceneRef.current.shake = 0;
-      sceneRef.current.flash = 0;
-      setScreen('victory');
-    }, delayMs);
+      sceneRef.current.flash = 0.55;
+      sceneRef.current.flashColor = '#FFFFFF';
+      playRpgSfx('victory', muted);
+      playRpgSfx('crit', muted);
+      setStageClearOverlay('tv_clear');
+      setBattleLog(`STAGE CLEAR! +${xEarned} XP!`);
+    }, 2500);
   };
   finishWaveRef.current = finishSingleWaveVictory;
 
@@ -1182,34 +1330,48 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
         }
       };
 
-      s.riderLunge = 1;
+      const wStyle = activeWeapon.weaponStyle || 'sword_1h';
+      const isBow = wStyle === 'bow' || wStyle === 'eye_bow';
+      const isSpear = wStyle === 'spear' || wStyle === 'trident';
+
+      s.riderLunge = isBow ? 0 : 1;
       s.riderLungeX = primaryTarget.x;
-      s.shake = 1.0;
-      s.flash = 0.36;
+      s.shake = isBow ? 0.65 : 1.0;
+      s.flash = isBow ? 0.22 : 0.36;
 
       if (action.kind === 'basic') {
         const isDual =
-          activeWeapon.mode === 'dual' ||
-          activeWeapon.mode === 'thunder' ||
-          activeWeapon.mode === 'bait_dual';
-        const dmg = Math.round(effectiveAtk * critMult * (isDual ? 1.12 : 1));
-        s.flashColor = isDual ? '#38BDF8' : '#FFD21E';
+          !isBow &&
+          !isSpear &&
+          (activeWeapon.mode === 'dual' ||
+            activeWeapon.mode === 'thunder' ||
+            activeWeapon.mode === 'bait_dual');
+        const dmg = Math.round(effectiveAtk * critMult * (isDual ? 1.12 : isBow ? 1.08 : 1));
+        s.flashColor = isBow
+          ? activeWeapon.bladeRightColor
+          : isDual
+          ? '#38BDF8'
+          : '#FFD21E';
         s.fx = {
-          element: isDual ? 'dual' : 'slash',
-          kanji: isDual ? '双' : undefined,
-          color: '#D97706',
-          accent: '#FEF08A',
-          timer: 0.44,
-          duration: 0.44,
+          element: isBow ? 'arrow' : isSpear ? 'spear_thrust' : isDual ? 'dual' : 'slash',
+          kanji: isBow ? '矢' : isSpear ? '槍' : isDual ? '双' : undefined,
+          color: isBow || isSpear ? activeWeapon.bladeLeftColor : '#D97706',
+          accent: isBow || isSpear ? activeWeapon.bladeRightColor : '#FEF08A',
+          timer: isBow ? 0.48 : 0.44,
+          duration: isBow ? 0.48 : 0.44,
           targets: [{ x: primaryTarget.x, y: primaryTarget.y }],
         };
-        applyHit(primaryTarget, dmg, '#FFD21E', true);
+        applyHit(primaryTarget, dmg, isBow ? activeWeapon.bladeRightColor : '#FFD21E', true);
         playRpgSfx(isDual ? 'dualSlash' : 'slash', muted);
         playRpgSfx('crit', muted);
         const spPlus = 12 + (auraOn ? equippedAura.spRegenBonus : 0);
         setRiderSp((sp) => Math.min(riderMaxSp, sp + spPlus));
         setGauge((g) => Math.min(100, g + 25 + activePet.gaugeBonus));
-        setBattleLog(`${activeWeapon.name}! ${dmg} DMG to ${primaryTarget.species.jpName}.`);
+        setBattleLog(
+          isBow
+            ? `${activeWeapon.name} fires an arrow! ${dmg} DMG to ${primaryTarget.species.jpName}.`
+            : `${activeWeapon.name}! ${dmg} DMG to ${primaryTarget.species.jpName}.`
+        );
       } else if (action.kind === 'skill' && action.skill) {
         const sk = action.skill;
         setRiderSp((sp) => Math.max(0, sp - sk.spCost + (auraOn ? equippedAura.spRegenBonus : 0)));
@@ -1554,14 +1716,38 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       const castSkillById = (id: string) => {
         const sk = RIDER_SKILLS.find((s) => s.id === id);
         if (!sk) return;
-        if (sk.isExclusive) setSelectedUltId(sk.id);
+        if (sk.isExclusive) {
+          setRandomOverdrive(false);
+          setSelectedUltId(sk.id);
+          if (gauge < 100) {
+            playRpgSfx('select', muted);
+            setBattleLog(`Selected Overdrive: ${sk.kanji} ${sk.name} (Random OFF · Belt ${gauge}%/100%).`);
+            return;
+          }
+        }
         triggerActionPrompt(sk.isExclusive ? 'exclusive' : 'skill', sk);
       };
+
+      // 1) Explicit "overdrive + [judul nama overdrive]" — direct selection, NO randomization!
+      const odPrefixMatch = text.match(/^(?:over\s*drive|overdrive|final\s*vent|ultimate)\s+(.+)$/i);
+      if (odPrefixMatch) {
+        const directUlt = findOverdriveSkillByVoice(odPrefixMatch[1]);
+        if (directUlt) {
+          castSkillById(directUlt.id);
+          return;
+        }
+      }
+
+      // 2) Explicit "aura" voice command
+      if (/^(?:aura|aura on|aura buff|activate aura|nyalakan aura|aktifkan aura|buff aura)\b|\baura\b|オーラ/.test(text)) {
+        handleActivateAura();
+        return;
+      }
 
       if (/solar ring|nichirin enzan|日輪焔斬/.test(text)) castSkillById('ult-solar-ring-slash');
       else if (/azure icicle|13 icicle|26 icicle|juusan hyouchuu|nijuuroku hyouryuu|十三氷柱|二十六氷龍/.test(text)) castSkillById('ult-azure-icicle-13');
       else if (/phantom trio|genei sansen|幻影三閃/.test(text)) castSkillById('ult-phantom-trio-blink');
-      else if (/obsidian bull|bull dragon|kokuyou gyuuryuu|黒曜牛龍/.test(text)) castSkillById('ult-obsidian-bull-dragon');
+      else if (/obsidian bull|bull dragon|obsidian dragon|kokuyou gyuuryuu|黒曜牛龍/.test(text)) castSkillById('ult-obsidian-bull-dragon');
       else if (/solar wyvern|youryuumon|陽龍門/.test(text)) castSkillById('ult-pdragon-solar');
       else if (/abyss leviathan|kairyuumon|海龍門/.test(text)) castSkillById('ult-pdragon-abyss');
       else if (/volt hydra|rairyuumon|雷龍門/.test(text)) castSkillById('ult-pdragon-storm');
@@ -1575,7 +1761,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       else if (/zolda|giga arsenal|artillery|kikouhouou|機鋼砲王|robot/.test(text)) castSkillById('ult-zolda-artillery');
       else if (/portal dragon|dragon portal|grimoire|ryuumonhou|龍門砲/.test(text)) castSkillById('ult-portal-dragon');
       else if (/five dragon|wing slash|goryuu|5 naga|lima naga|五龍翼閃/.test(text)) castSkillById('ult-five-dragon-wing-slash');
-      else if (/cero|espada|oscuras|虚閃/.test(text)) castSkillById('ult-cero-espada');
+      else if (/cero|zero espada|espada|oscuras|虚閃/.test(text)) castSkillById('ult-cero-espada');
       else if (/kage bunshin|shadow clone|bunshin|影分身/.test(text)) castSkillById('ult-kage-bunshin-barrage');
       else if (/byakugan|kaiten|twister|八卦回天/.test(text)) castSkillById('ult-byakugan-twister');
       else if (/compass|akaza|demon fist|破壊殺/.test(text)) castSkillById('ult-compass-demon-fist');
@@ -1590,7 +1776,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       else if (/sonic boom|mach 10|音速/.test(text)) castSkillById('ult-sonic-boom-overdrive');
       else if (/crimson eclipse|eclipse phantom|紅蓮蝕/.test(text)) castSkillById('ult-crimson-flare-eclipse');
       else if (/planetary|chibaku|地爆天星/.test(text)) castSkillById('ult-planetary-devastation');
-      else if (/final flash|celestial|終極閃光/.test(text)) castSkillById('ult-final-flash-3d');
+      else if (/final flash|終極閃光/.test(text)) castSkillById('ult-final-flash-3d');
       else if (/starburst|blade gate|星爆連斬|dimension blade/.test(text)) castSkillById('ult-starburst-gate');
       else if (/getsuga|月牙天衝/.test(text)) castSkillById('ult-getsuga-tensho');
       else if (/ishida|licht regen|quincy|光之雨矢/.test(text)) castSkillById('ult-ishida-arrow');
@@ -1658,14 +1844,17 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
         } else {
           setBattleLog(`Belt ${gauge}% — need 100% for Overdrive!`);
         }
-      } else if (/aura|オーラ|super|power up|henshin/.test(text)) handleActivateAura();
-      else if (/dragon|transform|cero|ドラゴン|変身|へんしん/.test(text)) handleOpenDragonTransform();
+      } else if (/super|power up|henshin/.test(text)) handleActivateAura();
+      else if (/dragon|transform|ドラゴン|変身|へんしん/.test(text)) handleOpenDragonTransform();
       else if (/guard|defend|block|まも|ガード/.test(text)) handleGuard();
       else if (/slash|attack|strike|斬|スラッシュ|こうげき/.test(text)) {
         triggerActionPrompt('basic');
+      } else {
+        const fuzzyUlt = findOverdriveSkillByVoice(text);
+        if (fuzzyUlt) castSkillById(fuzzyUlt.id);
       }
     },
-    [gauge, handleActivateAura, handleGuard, handleOpenDragonTransform, pendingAction, resolvePlayerAnswer, triggerActionPrompt, turn]
+    [gauge, handleActivateAura, handleGuard, handleOpenDragonTransform, muted, pendingAction, resolvePlayerAnswer, triggerActionPrompt, turn]
   );
 
   const voiceHandlerRef = useRef(handleVoiceTranscript);
@@ -1794,6 +1983,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
         (auraActive ? equippedAura.defMult : 1) *
           Math.max(0.45, 1 - activeShieldBlockPct - activePet.blockBonus)
       )}
+      muted={muted}
       onSelectDragon={(idx) => setSelectedDragonIdx(idx)}
       onFinish={handleDragonTransformFinish}
     />
@@ -2316,6 +2506,119 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
                 }`}
               >
                 {waveBanner}
+              </div>
+            </div>
+          )}
+
+          {/* Retro CRT TV Turn-On Highlight Overlay: partial 50%-opacity black band + pure white STAGE CLEAR! */}
+          {stageClearOverlay === 'tv_clear' && (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 px-2 pointer-events-auto">
+              <div className="relative w-[92%] sm:w-[86%] flex items-center justify-center">
+                {/* Harmonized pixel popup burst ring */}
+                <div className="pointer-events-none absolute inset-0 border-2 border-[#FFD21E]/80 stage-clear-burst" />
+
+                {/* 50%-opacity black rectangle highlight only (does not cover full screen!) */}
+                <div className="tv-clear-band relative w-full bg-black/50 py-2.5 sm:py-4 px-4 flex items-center justify-center overflow-hidden border-y border-white/25">
+                  {/* Bright white CRT horizontal power-on flash beam */}
+                  <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-[3px] bg-white tv-clear-flash-line" />
+
+                  {/* Crisp 4-point twinkling pixel stars around STAGE CLEAR */}
+                  <span
+                    aria-hidden="true"
+                    className="stage-clear-star absolute left-4 sm:left-8 top-2 w-2.5 h-2.5 sm:w-3 sm:h-3"
+                  >
+                    <svg viewBox="0 0 8 8" className="w-full h-full fill-white">
+                      <rect x="3" y="0" width="2" height="8" />
+                      <rect x="0" y="3" width="8" height="2" />
+                    </svg>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="stage-clear-star absolute right-5 sm:right-10 top-1.5 w-2 h-2 sm:w-2.5 sm:h-2.5"
+                    style={{ animationDelay: '0.28s' }}
+                  >
+                    <svg viewBox="0 0 8 8" className="w-full h-full fill-[#FFD21E]">
+                      <rect x="3" y="0" width="2" height="8" />
+                      <rect x="0" y="3" width="8" height="2" />
+                    </svg>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="stage-clear-star absolute left-10 sm:left-16 bottom-1.5 w-2 h-2"
+                    style={{ animationDelay: '0.52s' }}
+                  >
+                    <svg viewBox="0 0 8 8" className="w-full h-full fill-[#FFD21E]">
+                      <rect x="3" y="0" width="2" height="8" />
+                      <rect x="0" y="3" width="8" height="2" />
+                    </svg>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="stage-clear-star absolute right-10 sm:right-20 bottom-2 w-2.5 h-2.5 sm:w-3 sm:h-3"
+                    style={{ animationDelay: '0.16s' }}
+                  >
+                    <svg viewBox="0 0 8 8" className="w-full h-full fill-white">
+                      <rect x="3" y="0" width="2" height="8" />
+                      <rect x="0" y="3" width="8" height="2" />
+                    </svg>
+                  </span>
+
+                  {/* ONLY crisp pure white "STAGE CLEAR" text */}
+                  <div
+                    style={pixelFont}
+                    className="relative z-10 text-white text-lg sm:text-3xl font-bold tracking-[0.14em] drop-shadow-[0_3px_0_rgba(0,0,0,0.85)] select-none"
+                  >
+                    STAGE CLEAR
+                  </div>
+                </div>
+              </div>
+
+              {/* Next Stage / Next Wave Button appearing right after the TV popup */}
+              <div className="stage-clear-actions flex items-center justify-center gap-2">
+                {wave < activeStage.totalWaves ? (
+                  <button
+                    type="button"
+                    onClick={() => startWaveBattle(activeStage, wave + 1)}
+                    className="min-h-[34px] sm:min-h-[40px] px-3.5 sm:px-5 rounded-xl bg-[#FFD21E] hover:bg-amber-400 border-2 border-zinc-950 border-b-4 text-zinc-950 font-extrabold text-[11px] sm:text-xs flex items-center gap-1.5 shadow-lg active:translate-y-[1px]"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>{wave + 1 >= activeStage.totalWaves ? 'Fight BOSS!' : `Wave ${wave + 1} →`}</span>
+                  </button>
+                ) : (() => {
+                  const nextStage = BOSS_STAGES.find((st) => st.id === activeStage.id + 1);
+                  return nextStage ? (
+                    <button
+                      type="button"
+                      onClick={() => startWaveBattle(nextStage, 1)}
+                      className="min-h-[34px] sm:min-h-[40px] px-3.5 sm:px-5 rounded-xl bg-[#FFD21E] hover:bg-amber-400 border-2 border-zinc-950 border-b-4 text-zinc-950 font-extrabold text-[11px] sm:text-xs flex items-center gap-1.5 shadow-lg active:translate-y-[1px]"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <span>Next Stage →</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStageClearOverlay('none');
+                        setScreen('victory');
+                      }}
+                      className="min-h-[34px] sm:min-h-[40px] px-3.5 sm:px-5 rounded-xl bg-[#FFD21E] hover:bg-amber-400 border-2 border-zinc-950 border-b-4 text-zinc-950 font-extrabold text-[11px] sm:text-xs flex items-center gap-1.5 shadow-lg active:translate-y-[1px]"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <span>Victory Summary →</span>
+                    </button>
+                  );
+                })()}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStageClearOverlay('none');
+                    setScreen('victory');
+                  }}
+                  className="min-h-[34px] sm:min-h-[40px] px-3 rounded-xl bg-black/75 hover:bg-zinc-900 border border-white/40 text-white font-bold text-[11px] sm:text-xs"
+                >
+                  Summary
+                </button>
               </div>
             </div>
           )}

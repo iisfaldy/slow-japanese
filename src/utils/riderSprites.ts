@@ -1,4 +1,5 @@
 import type {
+  BladeVariant,
   BossStage,
   MonsterSpecies,
   RiderAura,
@@ -49,7 +50,9 @@ export interface ActiveFx {
     | 'raiu'
     | 'shinryu'
     | 'jouki'
-    | 'pet_beam';
+    | 'pet_beam'
+    | 'arrow'
+    | 'spear_thrust';
   kanji?: string;
   color: string;
   accent: string;
@@ -69,6 +72,7 @@ export interface ActiveEnemyVisual {
   lunge: number;
   rooted: boolean;
   defeated: boolean;
+  deathProgress?: number; // 0..1 slow-mo defeat collapse/dissolve
 }
 
 export interface BattleSceneState {
@@ -600,6 +604,206 @@ function drawShieldPixel(
   }
 }
 
+function isColoredHex(hex: string | undefined): boolean {
+  if (!hex || !hex.startsWith('#') || hex.length < 7) return false;
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  return max > 32 && max - min >= 26;
+}
+
+function isColoredBlade(weapon: RiderWeapon): boolean {
+  if (weapon.mode === 'fist' || weapon.mode === 'bait_dual') return false;
+  return isColoredHex(weapon.bladeLeftColor) || isColoredHex(weapon.bladeRightColor);
+}
+
+function drawPoly(
+  ctx: CanvasRenderingContext2D,
+  pts: [number, number][],
+  fill: string,
+  stroke?: string,
+  lineWidth = 1.2
+) {
+  if (pts.length < 3) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) {
+    ctx.lineTo(pts[i][0], pts[i][1]);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineWidth;
+    ctx.lineJoin = 'miter';
+    ctx.stroke();
+  }
+}
+
+function drawWeaponEyeAt(
+  ctx: CanvasRenderingContext2D,
+  ex: number,
+  ey: number,
+  time: number,
+  eyeColor = '#EF4444',
+  radius = 3
+) {
+  const blink = Math.sin(time * 2.9 + ex) > 0.94;
+  ctx.fillStyle = '#09090B';
+  ctx.beginPath();
+  ctx.ellipse(ex, ey, radius + 0.8, blink ? 0.9 : radius + 0.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (!blink) {
+    const lookX = Math.sin(time * 4.5) * 0.9;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, Math.max(1.5, radius - 0.6), Math.max(1.2, radius - 0.8), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyeColor;
+    ctx.beginPath();
+    ctx.ellipse(ex + lookX, ey, Math.max(1, radius * 0.48), Math.max(1, radius * 0.65), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#09090B';
+    ctx.fillRect(Math.round(ex + lookX - 0.5), Math.round(ey - 0.8), 1, 2);
+  }
+}
+
+function resolveBladeVariant(weapon: RiderWeapon): BladeVariant {
+  if (weapon.bladeVariant) return weapon.bladeVariant;
+  const id = weapon.id.toLowerCase();
+  const ws = weapon.weaponStyle || (weapon.mode === 'dual' ? 'dual' : 'sword_1h');
+
+  if (ws === 'axe' || ws === 'eye_axe') {
+    if (id.includes('frost') || id.includes('leviathan')) return 'axe_skull';
+    if (id.includes('inferno') || id.includes('hellfire') || id.includes('magma') || id.includes('balrog')) return 'axe_flame';
+    if (id.includes('aurora') || id.includes('prism') || id.includes('crystal')) return 'axe_crystal';
+    if (id.includes('obsidian') || id.includes('tremor') || id.includes('saw')) return 'axe_saw';
+    if (id.includes('templar') || id.includes('reactor') || id.includes('wing')) return 'axe_winged';
+    if (id.includes('viking') || id.includes('single') || id.includes('cleaver')) return 'axe_single';
+    return 'axe_double';
+  }
+  if (ws === 'spear') {
+    if (id.includes('vortex')) return 'spear_vortex';
+    if (id.includes('volt') || id.includes('core')) return 'spear_volt';
+    if (id.includes('guan') || id.includes('naginata') || id.includes('crimson')) return 'spear_glaive';
+    return 'spear_diamond';
+  }
+  if (ws === 'bow' || ws === 'eye_bow') {
+    return 'bow_recurve';
+  }
+  if (ws === 'dark_lord_sword') {
+    if (id.includes('frost')) return 'frost_runeblade';
+    if (id.includes('oni') || id.includes('apocalypse') || id.includes('rebellion') || id.includes('serrated')) return 'serrated_void';
+    if (id.includes('omega') || id.includes('prismatic')) return 'rainbow';
+    return 'eclipse_triangle';
+  }
+  if (ws === 'greatsword_2h') {
+    if (id.includes('gear')) return 'gear_greatsword';
+    if (id.includes('chainsaw')) return 'serrated_void';
+    if (id.includes('dino')) return 'thorn_emerald';
+    if (id.includes('ignis') || id.includes('cinder') || id.includes('hellfire')) return 'flamberge';
+    if (id.includes('dragon') || id.includes('seraph') || id.includes('hyper') || id.includes('solar-ring')) return 'royal_jewel';
+    return 'claymore';
+  }
+  if (ws === 'eye_sword') {
+    if (id.includes('rapier')) return 'rapier';
+    if (id.includes('emerald') || id.includes('serpent')) return 'thorn_emerald';
+    if (id.includes('abyss')) return 'eclipse_triangle';
+    return 'serrated_void';
+  }
+  if (ws === 'katana_iaido') {
+    if (id.includes('rapier')) return 'rapier';
+    if (id.includes('mach') || id.includes('scimitar')) return 'sabre';
+    return 'katana';
+  }
+  if (id.includes('starlight') || id.includes('prism')) return 'rainbow';
+  if (id.includes('excalibur') || id.includes('dawn') || id.includes('seraph')) return 'royal_jewel';
+  if (id.includes('sabre') || id.includes('saber') || id.includes('scimitar') || id.includes('tide') || id.includes('count')) return 'sabre';
+  if (id.includes('goblin') || id.includes('emerald') || id.includes('thorn')) return 'thorn_emerald';
+  if (id.includes('cyber') || id.includes('volt') || id.includes('decade') || id.includes('toxic')) return 'jagged_energy';
+  if (id.includes('katana') || id.includes('katakana')) return 'katana';
+  if (id.includes('hiragana')) return 'sabre';
+  return 'claymore';
+}
+
+// Tip-directed animated flame/aura wisps along any non-grey colored blade!
+function drawBladeFlameAura(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  tipX: number,
+  halfW: number,
+  primaryCol: string,
+  accentCol: string,
+  time: number,
+  intensity = 1
+) {
+  const len = Math.max(10, tipX - startX);
+  const count = 8;
+  ctx.save();
+  for (let i = 0; i < count; i++) {
+    const prog = (i / count + (time * 1.65) % (1 / count)) % 1;
+    const fx = startX + prog * len * 0.94;
+    const taper = prog > 0.72 ? Math.max(0.2, 1 - (prog - 0.72) / 0.28) : 1;
+    const side = i % 2 === 0 ? -1 : 1;
+    const edgeY = side * (halfW * taper + 0.5);
+    const wave = Math.sin(time * 16 + i * 1.9) * 1.4;
+    const flameLen = (5.5 + (i % 3) * 2.2) * intensity;
+    const flameOut = (2.6 + (i % 2) * 1.8) * intensity;
+
+    // Outer colored flame tongue streaming diagonally toward the sharp tip (+x)!
+    ctx.globalAlpha = 0.72 * (1 - prog * 0.25);
+    drawPoly(
+      ctx,
+      [
+        [fx - 1.5, edgeY],
+        [fx + flameLen, edgeY + side * flameOut + wave * 0.45],
+        [fx + flameLen * 0.55, edgeY + side * 0.4],
+      ],
+      i % 2 === 0 ? primaryCol : accentCol
+    );
+
+    // Bright inner core wisp
+    ctx.globalAlpha = 0.9;
+    drawPoly(
+      ctx,
+      [
+        [fx, edgeY],
+        [fx + flameLen * 0.62, edgeY + side * (flameOut * 0.55) + wave * 0.25],
+        [fx + flameLen * 0.35, edgeY],
+      ],
+      '#FFFFFF'
+    );
+  }
+
+  // Glowing tip flame crown streaming off the tip!
+  const tipFlick = Math.sin(time * 20) * 1.1;
+  ctx.globalAlpha = 0.75;
+  drawPoly(
+    ctx,
+    [
+      [tipX - 3, -1.6],
+      [tipX + 6.5 * intensity, tipFlick * 0.4],
+      [tipX - 3, 1.6],
+    ],
+    accentCol
+  );
+  ctx.globalAlpha = 0.9;
+  drawPoly(
+    ctx,
+    [
+      [tipX - 1.5, -0.8],
+      [tipX + 3.6 * intensity, tipFlick * 0.2],
+      [tipX - 1.5, 0.8],
+    ],
+    '#FFFFFF'
+  );
+  ctx.restore();
+}
+
 function drawGanjangBlade(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -610,29 +814,37 @@ function drawGanjangBlade(
   ctx.save();
   ctx.translate(x + 13, y + 11);
   ctx.rotate(-0.62 + lunge * 1.15);
-  // Hilt & crossguard
-  px(ctx, -4, -1, 5, 3, '#451A03');
-  px(ctx, 1, -4, 3, 9, '#FACC15');
-  // Hot glowing blade core
-  for (let i = 0; i < 24; i++) {
-    const col = i > 18 ? '#FEF08A' : i > 10 ? '#FB923C' : '#EA580C';
-    px(ctx, 4 + i, -2, 2, 4, col);
-    px(ctx, 4 + i, -1, 2, 2, '#FFFBEB');
-  }
-  px(ctx, 27, -1, 3, 2, '#FFFFFF');
-  // Animated living flames licking along the Ganjang blade!
-  for (let i = 0; i < 8; i++) {
-    const fx = 6 + i * 3;
-    const flick = Math.sin(time * 22 + i * 1.7) * 2.5;
-    const fh = 3 + ((i * 5 + Math.floor(time * 18)) % 5);
-    px(ctx, fx, -2 - fh - (flick > 0 ? 1 : 0), 2, fh, i % 2 === 0 ? '#EF4444' : '#F97316');
-    px(ctx, fx, -2 - Math.max(2, fh - 2), 1, Math.max(1, fh - 2), '#FEF08A');
-  }
-  // Rising pixel embers
-  for (let e = 0; e < 4; e++) {
-    const p = (time * 3.5 + e * 0.27) % 1;
-    px(ctx, 8 + e * 6 + Math.sin(time * 10 + e) * 2, -4 - p * 12, 2, 2, p < 0.5 ? '#FEF08A' : '#FB923C');
-  }
+  // Crisp hilt & ornate gold guard
+  drawPoly(ctx, [[-6, -1.5], [1, -1.5], [1, 1.5], [-6, 1.5]], '#451A03', '#09090B', 1);
+  drawPoly(ctx, [[0, -5], [3, -4], [3, 4], [0, 5]], '#FACC15', '#09090B', 1);
+  // Sharp tapered flaming sword body with crisp triangle point!
+  drawPoly(
+    ctx,
+    [
+      [3, -3.2],
+      [25, -2.8],
+      [33.5, 0],
+      [25, 2.8],
+      [3, 3.2],
+    ],
+    '#EA580C',
+    '#09090B',
+    1.2
+  );
+  drawPoly(
+    ctx,
+    [
+      [4, -1.7],
+      [24, -1.5],
+      [30.5, 0],
+      [24, 1.5],
+      [4, 1.7],
+    ],
+    '#FEF08A'
+  );
+  drawPoly(ctx, [[6, -0.7], [25, -0.6], [28.5, 0], [25, 0.6], [6, 0.7]], '#FFFFFF');
+  // Tip-directed animated living flames
+  drawBladeFlameAura(ctx, 5, 33, 3.2, '#EF4444', '#FEF08A', time, 1.15);
   ctx.restore();
 }
 
@@ -655,11 +867,21 @@ function drawCursedEyeBlade(
   px(ctx, -4, -1, 6, 3, '#451A03');
 
   // Bat-wing purple crossguard with glowing Red-Yellow Eye!
-  px(ctx, 2, -7, 4, 15, '#6B21A8');
-  px(ctx, 1, -8, 2, 3, '#9333EA');
-  px(ctx, 1, 6, 2, 3, '#9333EA');
-  px(ctx, 2, -3, 5, 7, '#581C87');
-  // Red eye sclera + golden iris + slit pupil (pulses brighter in mode 1 & 2!)
+  drawPoly(
+    ctx,
+    [
+      [1, -8],
+      [5, -6],
+      [6.5, 0],
+      [5, 6],
+      [1, 8],
+      [2.5, 2],
+      [2.5, -2],
+    ],
+    '#6B21A8',
+    '#09090B',
+    1.1
+  );
   const blink = mode === 2 && Math.sin(time * 14) > 0.9;
   px(ctx, 3, -2, 4, 5, '#DC2626');
   px(ctx, 4, blink ? 0 : -1, 2, blink ? 1 : 3, '#FACC15');
@@ -667,45 +889,44 @@ function drawCursedEyeBlade(
 
   // Aura Mode 1 & 2 billowing purple fire BEHIND serrated blade!
   if (mode >= 1) {
-    const flameBoost = mode === 2 ? 1.65 : 1;
-    for (let i = 0; i < (mode === 2 ? 14 : 9); i++) {
-      const fx = 7 + i * (mode === 2 ? 2 : 3);
-      const fh = Math.round((4 + ((i * 7 + Math.floor(time * 16)) % 5)) * flameBoost);
-      const side = i % 2 === 0 ? -1 : 1;
-      px(
-        ctx,
-        fx,
-        side < 0 ? -3 - fh : 4,
-        3,
-        fh,
-        mode === 2 && i % 3 === 0 ? '#D946EF' : '#7E22CE'
-      );
-      px(
-        ctx,
-        fx + 1,
-        side < 0 ? -3 - Math.max(2, fh - 3) : 4,
-        2,
-        Math.max(2, fh - 3),
-        '#E879F9'
-      );
-    }
+    drawBladeFlameAura(ctx, 7, 36, 4.2, '#7E22CE', mode === 2 ? '#F0ABFC' : '#E879F9', time, mode === 2 ? 1.5 : 1.05);
   }
 
-  // Serrated dark-violet rune blade
-  px(ctx, 7, -3, 25, 7, '#2E1065');
-  px(ctx, 7, -2, 23, 5, '#4C1D95');
-  // Serrated dragon-teeth edge
-  for (let i = 0; i < 6; i++) {
-    px(ctx, 9 + i * 4, -5, 2, 2, '#6D28D9');
-  }
-  // Tip
-  px(ctx, 31, -2, 3, 5, '#581C87');
-  px(ctx, 34, -1, 2, 3, '#A855F7');
+  // Crisp serrated dark-violet rune blade ending in sharp triangle tip!
+  drawPoly(
+    ctx,
+    [
+      [7, -4],
+      [11, -5.3],
+      [14, -3.5],
+      [18, -5.3],
+      [21, -3.5],
+      [25, -5.1],
+      [28, -3.3],
+      [37.5, 0],
+      [29, 3.6],
+      [7, 3.6],
+    ],
+    '#2E1065',
+    '#09090B',
+    1.2
+  );
+  drawPoly(
+    ctx,
+    [
+      [8, -2.2],
+      [28, -2],
+      [34.5, 0],
+      [28, 2],
+      [8, 2.2],
+    ],
+    '#581C87'
+  );
   // Glowing runic glyphs down the blade core
   const runeCol = mode === 2 ? '#FFFFFF' : mode === 1 ? '#F0ABFC' : '#C084FC';
   for (let r = 0; r < 6; r++) {
-    px(ctx, 9 + r * 3.5, 0, 2, 1, runeCol);
-    if (r % 2 === 0) px(ctx, 9 + r * 3.5, -1, 1, 3, runeCol);
+    px(ctx, 10 + r * 3.5, 0, 2, 1, runeCol);
+    if (r % 2 === 0) px(ctx, 10 + r * 3.5, -1, 1, 3, runeCol);
   }
 
   // Extra Aura Mode 2 crackling magenta-white lightning arcs!
@@ -714,68 +935,810 @@ function drawCursedEyeBlade(
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(6, -6);
-    ctx.lineTo(13, Math.sin(time * 30) * 6);
-    ctx.lineTo(22, -Math.cos(time * 26) * 7);
-    ctx.lineTo(35, Math.sin(time * 20) * 4);
-    ctx.stroke();
-    ctx.strokeStyle = '#E879F9';
-    ctx.beginPath();
-    ctx.moveTo(8, 7);
-    ctx.lineTo(17, Math.cos(time * 32) * 5 + 3);
-    ctx.lineTo(29, Math.sin(time * 24) * 6 - 2);
+    ctx.lineTo(14, Math.sin(time * 30) * 6);
+    ctx.lineTo(23, -Math.cos(time * 26) * 7);
+    ctx.lineTo(36, Math.sin(time * 20) * 4);
     ctx.stroke();
   }
   ctx.restore();
 }
 
-function drawGreatsword2H(
+function drawCursedEyeBladeClassic(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  weapon: RiderWeapon,
   time: number,
+  mode: 0 | 1 | 2,
   lunge = 0
 ) {
   ctx.save();
-  ctx.translate(x + 6, y + 12);
-  ctx.rotate(-0.85 + lunge * 1.45);
-  const isGear = weapon.id.includes('gear');
-  const main = weapon.bladeLeftColor;
-  const hi = weapon.bladeRightColor;
+  ctx.translate(x + 12, y + 10);
+  ctx.rotate(-0.55 + lunge * 1.15);
 
-  // Long two-handed hilt & heavy pommel
-  px(ctx, -10, -2, 3, 5, main);
-  px(ctx, -7, -1, 12, 3, '#27272A');
-  px(ctx, 5, -7, 4, 15, '#334155');
-  px(ctx, 6, -6, 2, 13, main);
+  // Bone skull pommel & wrapped grip
+  px(ctx, -8, -2, 4, 5, '#FEF3C7');
+  px(ctx, -7, -1, 1, 2, '#18181B');
+  px(ctx, -5, -1, 1, 2, '#18181B');
+  px(ctx, -4, -1, 6, 3, '#451A03');
 
-  // Massive wide blade body!
-  px(ctx, 9, -5, 29, 11, '#0F172A');
-  px(ctx, 9, -4, 28, 9, isGear ? '#134E4A' : main);
-  px(ctx, 10, -2, 26, 5, hi);
+  // Sweeping bone/gold horned crossguard with living red-yellow Eye
+  px(ctx, 1, -8, 3, 16, '#FDE68A');
+  px(ctx, -1, -9, 3, 3, '#FEF3C7');
+  px(ctx, -1, 6, 3, 3, '#FEF3C7');
+  px(ctx, 3, -6, 2, 12, '#6B21A8');
+  const blink = mode === 2 && Math.sin(time * 14) > 0.9;
+  px(ctx, 3, -2, 4, 5, '#DC2626');
+  px(ctx, 4, blink ? 0 : -1, 2, blink ? 1 : 3, '#FACC15');
+  px(ctx, 5, 0, 1, 1, '#09090B');
 
-  if (isGear) {
-    // Rotating emerald saw-gear head inspired by the user's reference!
-    px(ctx, 13, -1, 16, 3, '#0F172A');
-    const gx = 37;
-    const gy = 0;
+  // Retro blocky purple aura flame plumes billowing behind blade in modes 1 & 2
+  if (mode >= 1) {
+    const fCol = mode === 2 ? '#F0ABFC' : '#E879F9';
+    for (let i = 0; i < 8; i++) {
+      const fx = 7 + i * 3.5;
+      const flick = Math.sin(time * 16 + i * 1.6) * 2.5;
+      const h = (mode === 2 ? 7 : 5) + ((i + Math.floor(time * 10)) % 3) * 2;
+      px(ctx, fx, -4 - h + flick * 0.4, 3, h, '#9333EA');
+      px(ctx, fx + 1, -3 - h * 0.7 + flick * 0.4, 2, h * 0.65, fCol);
+      px(ctx, fx, 3, 3, h * 0.85, '#9333EA');
+      px(ctx, fx + 1, 3, 2, h * 0.55, fCol);
+    }
+    px(ctx, 33, -4 + Math.sin(time * 18) * 1.5, 5, 8, '#C084FC');
+    px(ctx, 37, -2 + Math.sin(time * 20) * 1.5, 3, 4, '#F0ABFC');
+  }
+
+  // Blocky serrated dark-violet blade ending in classic stepped pixel tip
+  px(ctx, 7, -3, 24, 7, '#3B0764');
+  px(ctx, 8, -2, 22, 5, '#581C87');
+  px(ctx, 10, -4, 3, 2, '#6B21A8');
+  px(ctx, 17, -4, 3, 2, '#6B21A8');
+  px(ctx, 24, -4, 3, 2, '#6B21A8');
+  px(ctx, 31, -2, 3, 5, '#581C87');
+  px(ctx, 34, -1, 2, 3, '#9333EA');
+  // Sparkling core runes
+  for (let r = 0; r < 5; r++) {
+    px(ctx, 10 + r * 4.2, 0, 2, 1, mode === 2 ? '#FFFFFF' : '#E879F9');
+  }
+
+  if (mode === 2) {
+    ctx.strokeStyle = Math.floor(time * 24) % 2 === 0 ? '#FFFFFF' : '#F0ABFC';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(6, -6);
+    ctx.lineTo(14, Math.sin(time * 30) * 6);
+    ctx.lineTo(23, -Math.cos(time * 26) * 7);
+    ctx.lineTo(36, Math.sin(time * 20) * 4);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Unified ultra-crisp sword & greatsword renderer (used in BOTH battle & Armory!)
+function drawCrispSwordCore(
+  ctx: CanvasRenderingContext2D,
+  weapon: RiderWeapon,
+  time: number,
+  options: { scale?: number; offsetX?: number } = {}
+) {
+  const sc = options.scale ?? 1;
+  ctx.save();
+  if (sc !== 1) ctx.scale(sc, sc);
+  if (options.offsetX) ctx.translate(options.offsetX, 0);
+
+  const variant = resolveBladeVariant(weapon);
+  const lCol = weapon.bladeLeftColor || '#94A3B8';
+  const rCol = weapon.bladeRightColor || '#FFFFFF';
+  const outline = '#09090B';
+  const is2H = Boolean(weapon.isTwoHanded || weapon.weaponStyle === 'greatsword_2h' || weapon.weaponStyle === 'dark_lord_sword');
+  const halfW = variant === 'rapier' ? 1.8 : variant === 'katana' ? 2.2 : is2H ? 4.4 : 3.5;
+  const tipX = variant === 'rapier' ? 37 : is2H ? 41 : 36;
+  const colored = isColoredBlade(weapon) && variant !== 'eclipse_classic';
+
+  // Tip-directed animated flame aura on ALL colored non-grey blades!
+  if (colored) {
+    drawBladeFlameAura(ctx, 7, tipX, halfW, lCol, rCol, time, is2H ? 1.05 : 0.85);
+  }
+
+  // Hilt & pommel
+  const hiltStart = is2H ? -9 : -6.5;
+  drawPoly(ctx, [[hiltStart - 2.5, 0], [hiltStart, -2.5], [hiltStart + 2.5, 0], [hiltStart, 2.5]], rCol, outline, 1);
+  drawPoly(ctx, [[hiltStart + 2, -1.4], [3, -1.4], [3, 1.4], [hiltStart + 2, 1.4]], '#27272A', outline, 0.9);
+
+  // Distinct Sword Blade Variants (ZERO blunt / mushroom tips!)
+  if (variant === 'eclipse_classic') {
+    // Classic Eclipse Darkblade copy: exact original dark blocky pixel blade + glowing neon tip + pulsing runes
+    px(ctx, 2, -6, 3, 12, '#FACC15');
+    px(ctx, 0, -8, 3, 3, '#FEF08A');
+    px(ctx, 0, 5, 3, 3, '#FEF08A');
+    px(ctx, 1, -2, 4, 4, rCol);
+    px(ctx, 2, -1, 2, 2, '#FFFFFF');
+    px(ctx, 5, -5, 32, 10, '#09090B');
+    px(ctx, 6, -4, 30, 8, lCol);
+    px(ctx, 36, -2, 5, 4, rCol);
+    for (let i = 0; i < 6; i++) {
+      const pulseCol = (i + Math.floor(time * 10)) % 3 === 0 ? '#FFFFFF' : rCol;
+      px(ctx, 8 + i * 4.5, -1, 2, 2, pulseCol);
+    }
+    if (weapon.hasEye) {
+      drawWeaponEyeAt(ctx, 3, 0, time, weapon.eyeColor || rCol, 2.5);
+    }
+  } else if (variant === 'eclipse_triangle') {
+    // Eclipse Darkblade & Dark Lord runeblades: crisp BLACK TRIANGULAR outer outline + sharp LIGHT-PURPLE inner triangular tip!
+    const guardCol = '#EAB308';
+    drawPoly(
+      ctx,
+      [
+        [1, -8],
+        [4.5, -5.5],
+        [5.5, 0],
+        [4.5, 5.5],
+        [1, 8],
+        [2.5, 3],
+        [2.5, -3],
+      ],
+      guardCol,
+      outline,
+      1.1
+    );
+    // Outer black outline converging strictly to a razor black triangle tip!
+    drawPoly(
+      ctx,
+      [
+        [5, -4.6],
+        [31.5, -4.5],
+        [tipX + 2.2, 0],
+        [31.5, 4.5],
+        [5, 4.6],
+      ],
+      outline
+    );
+    // Dark beveled blade core
+    drawPoly(
+      ctx,
+      [
+        [6, -3.2],
+        [30.5, -3.1],
+        [tipX - 6.5, 0],
+        [30.5, 3.1],
+        [6, 3.2],
+      ],
+      lCol
+    );
+    // Subtle lighter bevel highlight along upper edge
+    drawPoly(
+      ctx,
+      [
+        [6.5, -3.0],
+        [30.5, -2.9],
+        [30.5, -1.1],
+        [6.5, -1.1],
+      ],
+      lCol === '#1E1B4B' || lCol === '#312E81' ? '#4338CA' : lCol
+    );
+    // Crisp TRIANGULAR light-purple tip inside the black triangle outline!
+    drawPoly(
+      ctx,
+      [
+        [29.5, -3.1],
+        [tipX, 0],
+        [29.5, 3.1],
+      ],
+      rCol
+    );
+    // Sharp white specular edge on upper tip slope
+    drawPoly(
+      ctx,
+      [
+        [30.5, -2.2],
+        [tipX - 1.2, 0],
+        [30.5, -0.5],
+      ],
+      '#FFFFFF'
+    );
+    // Glowing rune gems along center spine
+    for (let i = 0; i < 5; i++) {
+      const rx = 8.5 + i * 4.2;
+      const gCol = (i + Math.floor(time * 12)) % 3 === 0 ? '#FFFFFF' : rCol;
+      drawPoly(ctx, [[rx, 0], [rx + 1.4, -1.2], [rx + 2.8, 0], [rx + 1.4, 1.2]], gCol);
+    }
+    if (weapon.hasEye) {
+      drawWeaponEyeAt(ctx, 3.5, 0, time, weapon.eyeColor || rCol, 2.7);
+    }
+  } else if (variant === 'crystal_fork') {
+    // Split twin-prong crystal blade (inspired by Cryo Twin-Prong Crystal image!)
+    drawPoly(ctx, [[1, -6.5], [4.5, -5], [5.5, 0], [4.5, 5], [1, 6.5]], '#EAB308', outline, 1);
+    drawPoly(
+      ctx,
+      [
+        [5, -4.4],
+        [22, -4.8],
+        [tipX, -4.2],
+        [29, -1.2],
+        [24, -1.0],
+        [24, 1.0],
+        [29, 1.2],
+        [tipX, 4.2],
+        [22, 4.8],
+        [5, 4.4],
+      ],
+      lCol,
+      outline,
+      1.2
+    );
+    // Bright faceted crystal highlights on both sharp prongs
+    drawPoly(ctx, [[19, -3.6], [tipX - 2.2, -3.7], [28, -2.1], [19, -2.0]], rCol);
+    drawPoly(ctx, [[19, 2.0], [28, 2.1], [tipX - 2.2, 3.7], [19, 3.6]], rCol);
+    // Center crystal core gem at fork
+    drawPoly(ctx, [[15, 0], [20, -2.2], [25, 0], [20, 2.2]], '#FFFFFF');
+  } else if (variant === 'rainbow') {
+    // Prismatic 7-hue spectrum beveled greatsword!
+    drawPoly(ctx, [[1, -7], [5, -5], [5, 5], [1, 7]], '#94A3B8', outline, 1.1);
+    drawPoly(ctx, [[4.5, -4.6], [31, -4.3], [tipX + 1.5, 0], [31, 4.3], [4.5, 4.6]], outline);
+    const hues = ['#EF4444', '#F97316', '#FACC15', '#22C55E', '#06B6D4', '#6366F1', '#EC4899'];
+    const segW = (tipX - 7) / hues.length;
+    for (let i = 0; i < hues.length; i++) {
+      const sx = 5.5 + i * segW;
+      const ex = sx + segW + 0.6;
+      const hw0 = sx > 31 ? Math.max(0.5, 3.4 * (1 - (sx - 31) / (tipX - 31))) : 3.4;
+      const hw1 = ex > 31 ? Math.max(0.2, 3.4 * (1 - (ex - 31) / (tipX - 31))) : 3.4;
+      drawPoly(ctx, [[sx, -hw0], [ex, -hw1], [ex, hw1], [sx, hw0]], hues[i]);
+    }
+    // Crisp center steel ridge & sharp white triangle tip
+    drawPoly(ctx, [[6, -0.6], [34, -0.4], [tipX - 0.5, 0], [34, 0.4], [6, 0.6]], '#FFFFFF');
+  } else if (variant === 'royal_jewel') {
+    // Faceted broadsword with jeweled golden crossguard & razor triangular tip
+    drawPoly(ctx, [[1.5, -7.5], [4.5, -5.5], [5.5, 0], [4.5, 5.5], [1.5, 7.5]], '#EAB308', outline, 1.1);
+    drawPoly(ctx, [[2.2, 0], [3.5, -1.6], [4.8, 0], [3.5, 1.6]], rCol);
+    // Blade outline + upper/lower bevels
+    drawPoly(ctx, [[5, -4.3], [tipX - 8, -4.0], [tipX + 1.5, 0], [tipX - 8, 4.0], [5, 4.3]], lCol, outline, 1.2);
+    drawPoly(ctx, [[6, -3.1], [tipX - 8.5, -2.9], [tipX - 0.2, 0], [6, 0]], rCol);
+    drawPoly(ctx, [[7, -0.8], [tipX - 9, -0.6], [tipX - 1.5, 0], [tipX - 9, 0.6], [7, 0.8]], '#FFFFFF');
+    // Diagonal metallic gleam streaks
+    ctx.strokeStyle = '#FFFFFFAA';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(12, -2.8);
+    ctx.lineTo(15, 2.8);
+    ctx.moveTo(21, -2.8);
+    ctx.lineTo(24, 2.8);
+    ctx.stroke();
+  } else if (variant === 'sabre') {
+    // Sweeping curved scimitar/sabre ending in razor needle tip!
+    drawPoly(ctx, [[1.5, -5], [4.5, -4], [4.5, 5], [1.5, 6]], '#EAB308', outline, 1);
+    drawPoly(
+      ctx,
+      [
+        [4.5, -2.4],
+        [17, -3.4],
+        [29, -6.0],
+        [tipX + 1, -8.5],
+        [30, -1.8],
+        [18, 1.0],
+        [4.5, 1.6],
+      ],
+      lCol,
+      outline,
+      1.2
+    );
+    drawPoly(
+      ctx,
+      [
+        [6, -1.2],
+        [18, -2.2],
+        [29, -4.6],
+        [tipX - 1.5, -7.2],
+        [28, -2.4],
+        [17, -0.4],
+      ],
+      rCol
+    );
+  } else if (variant === 'serrated_void') {
+    // Wicked dragon-tooth serrated spine blade converging into sharp triangular point
+    drawPoly(ctx, [[1, -7.5], [4.5, -5], [5.5, 0], [4.5, 5], [1, 7.5]], '#EAB308', outline, 1.1);
+    drawPoly(
+      ctx,
+      [
+        [5, -3.6],
+        [9, -5.6],
+        [12, -3.6],
+        [16, -5.6],
+        [19, -3.6],
+        [23, -5.5],
+        [26, -3.5],
+        [30, -5.1],
+        [tipX + 1.5, 0],
+        [30, 3.8],
+        [5, 4.0],
+      ],
+      lCol,
+      outline,
+      1.2
+    );
+    drawPoly(ctx, [[7, -1.3], [tipX - 8, -1.1], [tipX - 1, 0], [tipX - 8, 1.1], [7, 1.3]], rCol);
+    if (weapon.hasEye) drawWeaponEyeAt(ctx, 4, 0, time, weapon.eyeColor || '#EF4444', 2.6);
+  } else if (variant === 'thorn_emerald') {
+    // Notched thorn-edged forest claymore
+    drawPoly(ctx, [[1, -7], [5, -4], [5, 4], [1, 7]], '#94A3B8', outline, 1.1);
+    drawPoly(
+      ctx,
+      [
+        [5, -3.8],
+        [13, -4.8],
+        [15, -3.0],
+        [22, -4.8],
+        [24, -3.0],
+        [tipX + 1, 0],
+        [25, 3.6],
+        [19, 4.6],
+        [17, 2.9],
+        [5, 3.8],
+      ],
+      lCol,
+      outline,
+      1.2
+    );
+    drawPoly(ctx, [[7, -1.1], [27, -0.9], [tipX - 1.5, 0], [27, 0.9], [7, 1.1]], rCol);
+    if (weapon.hasEye) drawWeaponEyeAt(ctx, 7, 0, time, weapon.eyeColor || rCol, 2.5);
+  } else if (variant === 'frost_runeblade') {
+    // Horned skull guard + notched glacial runeblade
+    drawPoly(ctx, [[0, -8.5], [4.5, -5.5], [5.5, 0], [4.5, 5.5], [0, 8.5], [2.5, 3], [2.5, -3]], '#CBD5E1', outline, 1.1);
+    drawPoly(
+      ctx,
+      [
+        [5, -4.2],
+        [20, -4.2],
+        [22, -5.2],
+        [31, -4.0],
+        [tipX + 1.8, 0],
+        [31, 4.0],
+        [22, 5.2],
+        [20, 4.2],
+        [5, 4.2],
+      ],
+      lCol,
+      outline,
+      1.2
+    );
+    drawPoly(ctx, [[7, -1.5], [30, -1.3], [tipX - 1, 0], [30, 1.3], [7, 1.5]], rCol);
+    drawPoly(ctx, [[9, -0.5], [31, -0.4], [tipX - 2, 0], [31, 0.4], [9, 0.5]], '#FFFFFF');
+    if (weapon.hasEye) drawWeaponEyeAt(ctx, 3.5, 0, time, weapon.eyeColor || '#22D3EE', 2.6);
+  } else if (variant === 'jagged_energy') {
+    // Segmented toxic/cyber notched plasma blade
+    drawPoly(ctx, [[1.5, -6], [4.5, -4.5], [4.5, 4.5], [1.5, 6]], '#334155', outline, 1);
+    drawPoly(
+      ctx,
+      [
+        [5, -3.5],
+        [15, -3.5],
+        [17, -4.8],
+        [27, -4.8],
+        [tipX + 1, -0.5],
+        [29, 3.6],
+        [5, 3.6],
+      ],
+      lCol,
+      outline,
+      1.2
+    );
+    drawPoly(ctx, [[7, -1.6], [26, -2.1], [tipX - 1.5, -0.4], [27, 1.6], [7, 1.6]], rCol);
+    drawPoly(ctx, [[9, -0.5], [27, -0.7], [tipX - 2.5, -0.3], [27, 0.5], [9, 0.5]], '#FFFFFF');
+  } else if (variant === 'flamberge') {
+    // Sinusoidal undulating wave-flame greatsword
+    drawPoly(ctx, [[1.5, -7], [4.5, -5], [4.5, 5], [1.5, 7]], '#EAB308', outline, 1.1);
+    const pts: [number, number][] = [[5, -3.5]];
+    const waveN = 6;
+    for (let i = 1; i <= waveN; i++) {
+      const wx = 5 + (i * (tipX - 11)) / waveN;
+      const wy = i % 2 === 1 ? -4.7 : -2.6;
+      pts.push([wx, wy]);
+    }
+    pts.push([tipX + 1.5, 0]);
+    for (let i = waveN; i >= 1; i--) {
+      const wx = 5 + (i * (tipX - 11)) / waveN;
+      const wy = i % 2 === 1 ? 4.7 : 2.6;
+      pts.push([wx, wy]);
+    }
+    pts.push([5, 3.5]);
+    drawPoly(ctx, pts, lCol, outline, 1.2);
+    drawPoly(ctx, [[7, -1.2], [tipX - 8, -1.0], [tipX - 1.2, 0], [tipX - 8, 1.0], [7, 1.2]], rCol);
+  } else if (variant === 'rapier') {
+    // Needle-slender dueling rapier with basket loop guard
+    ctx.strokeStyle = '#EAB308';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(2, 0, 4.4, -Math.PI * 0.7, Math.PI * 0.7);
+    ctx.stroke();
+    drawPoly(ctx, [[3.5, -1.9], [tipX - 6, -1.1], [tipX + 1.5, 0], [tipX - 6, 1.1], [3.5, 1.9]], lCol, outline, 1.1);
+    drawPoly(ctx, [[5, -0.7], [tipX - 5, -0.4], [tipX, 0], [tipX - 5, 0.4], [5, 0.7]], '#FFFFFF');
+    if (weapon.hasEye) drawWeaponEyeAt(ctx, 4.5, 0, time, weapon.eyeColor || rCol, 2.3);
+  } else if (variant === 'katana') {
+    // Sleek single-edged curved katana with circular gold tsuba & crisp angled kissaki tip!
+    drawPoly(ctx, [[2.5, -4.6], [4.3, -4.6], [4.3, 4.6], [2.5, 4.6]], '#EAB308', outline, 1);
+    drawPoly(
+      ctx,
+      [
+        [4.5, -2.0],
+        [18, -2.5],
+        [31, -4.0],
+        [tipX + 1, -5.8],
+        [tipX - 3.5, -1.4],
+        [19, 0.5],
+        [4.5, 1.1],
+      ],
+      lCol,
+      outline,
+      1.15
+    );
+    drawPoly(
+      ctx,
+      [
+        [5.5, -0.4],
+        [19, -0.8],
+        [31.5, -2.0],
+        [tipX - 0.8, -5.0],
+        [tipX - 3.2, -1.8],
+        [19, 0.2],
+        [5.5, 0.7],
+      ],
+      '#FFFFFF'
+    );
+  } else if (variant === 'gear_greatsword') {
+    // Refined Chrono Gear 2H greatsword with sharp teeth & crisp bevels!
+    drawPoly(ctx, [[1.5, -7.5], [5, -6], [5, 6], [1.5, 7.5]], '#334155', outline, 1.1);
+    drawPoly(ctx, [[5, -4.5], [32, -4.2], [38, 0], [32, 4.2], [5, 4.5]], '#134E4A', outline, 1.2);
+    drawPoly(ctx, [[7, -2.2], [29, -2.0], [33, 0], [29, 2.0], [7, 2.2]], lCol);
+    const gx = 32;
+    const spin = time * 2.4;
     const glow = Math.sin(time * 12) > 0 ? '#6EE7B7' : '#34D399';
-    px(ctx, gx - 5, gy - 6, 10, 13, glow);
-    px(ctx, gx - 7, gy - 3, 14, 7, glow);
-    px(ctx, gx - 3, gy - 3, 6, 7, '#0F172A');
-    px(ctx, gx - 2, gy - 2, 4, 5, '#10B981');
-    // Glowing runes inside core
-    for (let i = 0; i < 4; i++) {
-      px(ctx, 14 + i * 4, -1, 2, 2, '#A7F3D0');
+    for (let t = 0; t < 8; t++) {
+      const a = spin + (t * Math.PI * 2) / 8;
+      const tx = gx + Math.cos(a) * 6.5;
+      const ty = Math.sin(a) * 6.5;
+      drawPoly(
+        ctx,
+        [
+          [gx + Math.cos(a - 0.22) * 3.8, Math.sin(a - 0.22) * 3.8],
+          [tx, ty],
+          [gx + Math.cos(a + 0.22) * 3.8, Math.sin(a + 0.22) * 3.8],
+        ],
+        glow,
+        outline,
+        0.8
+      );
+    }
+    ctx.beginPath();
+    ctx.arc(gx, 0, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#0F172A';
+    ctx.fill();
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  } else {
+    // Classic sharp Claymore / Longsword (beveled diamond fuller + razor triangular point!)
+    drawPoly(ctx, [[1.5, -6.5], [4.5, -4.5], [4.5, 4.5], [1.5, 6.5]], '#64748B', outline, 1.1);
+    drawPoly(ctx, [[5, -3.6], [tipX - 8, -3.3], [tipX + 1.5, 0], [tipX - 8, 3.3], [5, 3.6]], lCol, outline, 1.2);
+    drawPoly(ctx, [[6, -2.4], [tipX - 8.5, -2.1], [tipX - 0.4, 0], [6, 0]], rCol);
+    drawPoly(ctx, [[7, -0.6], [tipX - 8, -0.5], [tipX - 1.5, 0], [tipX - 8, 0.5], [7, 0.6]], '#FFFFFF');
+    if (weapon.hasEye) drawWeaponEyeAt(ctx, 4, 0, time, weapon.eyeColor || rCol, 2.5);
+  }
+
+  ctx.restore();
+}
+
+// Unified ultra-crisp War-Axe renderer inspired by the 16-axe Pixel Sheet!
+function drawCrispAxeCore(
+  ctx: CanvasRenderingContext2D,
+  weapon: RiderWeapon,
+  time: number,
+  options: { scale?: number } = {}
+) {
+  const sc = options.scale ?? 1;
+  ctx.save();
+  if (sc !== 1) ctx.scale(sc, sc);
+
+  const variant = resolveBladeVariant(weapon);
+  const lCol = weapon.bladeLeftColor || '#94A3B8';
+  const rCol = weapon.bladeRightColor || '#F8FAFC';
+  const outline = '#09090B';
+  const colored = isColoredBlade(weapon);
+
+  // Flame aura along cutting edges for colored axes!
+  if (colored) {
+    drawBladeFlameAura(ctx, 13, 30, 8.5, lCol, rCol, time, 0.85);
+  }
+
+  // Ornate Haft + Pommel + Top Lance Spike!
+  drawPoly(ctx, [[-12, -1.6], [28, -1.6], [33.5, 0], [28, 1.6], [-12, 1.6]], '#57280B', outline, 1.1);
+  drawPoly(ctx, [[-14, 0], [-11.5, -2.8], [-9, 0], [-11.5, 2.8]], '#EAB308', outline, 0.9);
+  drawPoly(ctx, [[25, -2], [29, -1.8], [34.5, 0], [29, 1.8], [25, 2]], '#E2E8F0', outline, 1);
+
+  if (variant === 'axe_single') {
+    // Classic Bearded Single Crescent Axe
+    drawPoly(
+      ctx,
+      [
+        [15, -2.5],
+        [23, -4],
+        [27, -11.5],
+        [29.5, -5],
+        [28, 0],
+        [22, 1.5],
+        [15, 1.8],
+      ],
+      lCol,
+      outline,
+      1.2
+    );
+    drawPoly(ctx, [[24.5, -10.2], [28.4, -5], [26.8, -0.8], [24, -4.5]], rCol);
+    // Back counterweight spike
+    drawPoly(ctx, [[17, 1.8], [21, 5.5], [22.5, 1.8]], '#94A3B8', outline, 1);
+  } else if (variant === 'axe_winged') {
+    // Winged Golden / Seraph Double Axe
+    for (const s of [-1, 1]) {
+      drawPoly(
+        ctx,
+        [
+          [16, s * 2],
+          [22, s * 5.5],
+          [29, s * 13.5],
+          [26.5, s * 7.5],
+          [29.5, s * 5],
+          [25, s * 2],
+        ],
+        lCol,
+        outline,
+        1.15
+      );
+      drawPoly(ctx, [[23, s * 6], [28, s * 12.2], [25.5, s * 6.8]], rCol);
+    }
+    drawPoly(ctx, [[19, 0], [22, -3], [25, 0], [22, 3]], rCol, outline, 0.9);
+  } else if (variant === 'axe_flame') {
+    // Asymmetric Magma Jagged Flame Axe!
+    for (const s of [-1, 1]) {
+      drawPoly(
+        ctx,
+        [
+          [15, s * 2],
+          [19, s * 8],
+          [23, s * 13],
+          [25.5, s * 9],
+          [29, s * 12],
+          [28, s * 5.5],
+          [25, s * 2],
+        ],
+        lCol,
+        outline,
+        1.15
+      );
+      drawPoly(ctx, [[21.5, s * 7.5], [23.2, s * 11.6], [25.2, s * 8], [27.8, s * 10.6], [26.8, s * 5.5]], rCol);
+    }
+  } else if (variant === 'axe_crystal') {
+    // Faceted Crystal Double Crescent Axe!
+    for (const s of [-1, 1]) {
+      drawPoly(
+        ctx,
+        [
+          [16, s * 2.2],
+          [18, s * 8.5],
+          [25, s * 13],
+          [29, s * 6.5],
+          [25, s * 2.2],
+        ],
+        lCol,
+        outline,
+        1.15
+      );
+      drawPoly(ctx, [[20, s * 6.5], [24.6, s * 11.6], [27.5, s * 6.5], [23.5, s * 3.8]], rCol);
+    }
+    drawPoly(ctx, [[18, 0], [22, -3.5], [26, 0], [22, 3.5]], '#FFFFFF', outline, 0.9);
+  } else if (variant === 'axe_saw') {
+    // Serrated Sawtooth War-Axe!
+    for (const s of [-1, 1]) {
+      drawPoly(
+        ctx,
+        [
+          [15, s * 2],
+          [17, s * 9],
+          [21, s * 11.5],
+          [23, s * 9],
+          [26, s * 12],
+          [28, s * 8.5],
+          [30, s * 10.5],
+          [27.5, s * 3.5],
+          [24, s * 2],
+        ],
+        lCol,
+        outline,
+        1.15
+      );
+      drawPoly(ctx, [[19, s * 8], [25.5, s * 10.4], [28.5, s * 9], [26, s * 5]], rCol);
     }
   } else {
-    // Colossal dragonbone claymore tip & embers
-    px(ctx, 37, -3, 4, 7, main);
-    px(ctx, 41, -1, 3, 3, '#FFFFFF');
-    if (Math.floor(time * 12) % 2 === 0) {
-      px(ctx, 18, -7, 3, 2, '#FEF08A');
-      px(ctx, 29, 6, 3, 2, '#FB923C');
+    // Double Crescent & Skull Crescent Axe
+    for (const s of [-1, 1]) {
+      drawPoly(
+        ctx,
+        [
+          [16, s * 2],
+          [17, s * 8.5],
+          [24, s * 13],
+          [28.5, s * 9.5],
+          [26.5, s * 4.5],
+          [24.5, s * 2],
+        ],
+        lCol,
+        outline,
+        1.15
+      );
+      drawPoly(ctx, [[21, s * 8], [24.2, s * 11.8], [27.4, s * 9.1], [25.3, s * 5.2]], rCol);
     }
+    if (variant === 'axe_skull' && !weapon.hasEye) {
+      // Crisp frost/iron skull hub
+      drawPoly(ctx, [[18, -3.2], [24, -3.2], [25, 1.5], [22.5, 3.4], [19.5, 3.4], [17, 1.5]], '#E2E8F0', outline, 1);
+      px(ctx, 19, -1, 2, 2, '#09090B');
+      px(ctx, 22, -1, 2, 2, '#09090B');
+    }
+  }
+
+  if (weapon.weaponStyle === 'eye_axe' || weapon.hasEye) {
+    drawWeaponEyeAt(ctx, 21.5, 0, time, weapon.eyeColor || '#F97316', 3.1);
+  }
+  ctx.restore();
+}
+
+// Unified ultra-crisp Spear & Trident renderer (ZERO mushroom/blunt tips!)
+function drawCrispSpearCore(
+  ctx: CanvasRenderingContext2D,
+  weapon: RiderWeapon,
+  time: number,
+  options: { scale?: number } = {}
+) {
+  const sc = options.scale ?? 1;
+  ctx.save();
+  if (sc !== 1) ctx.scale(sc, sc);
+
+  const variant = resolveBladeVariant(weapon);
+  const lCol = weapon.bladeLeftColor || '#38BDF8';
+  const rCol = weapon.bladeRightColor || '#FFFFFF';
+  const outline = '#09090B';
+  const colored = isColoredBlade(weapon);
+
+  if (colored) {
+    drawBladeFlameAura(ctx, 20, 41, 4.5, lCol, rCol, time, 0.75);
+  }
+
+  // Long dark/ornate polearm shaft + butt spike
+  drawPoly(ctx, [[-16, -1.3], [24, -1.3], [24, 1.3], [-16, 1.3]], variant === 'spear_vortex' ? '#27272A' : '#78350F', outline, 1);
+  drawPoly(ctx, [[-20, 0], [-15.5, -2.1], [-15.5, 2.1]], '#EAB308', outline, 0.9);
+
+  if (weapon.weaponStyle === 'trident') {
+    // Three sharp razor triangular prongs with curved crescent cradle!
+    drawPoly(ctx, [[21, -7.5], [24.5, -6], [24.5, 6], [21, 7.5], [23, 0]], lCol, outline, 1);
+    drawPoly(ctx, [[23, -6.5], [32, -6.2], [37.5, -5.2], [32, -4.0], [23, -4.2]], lCol, outline, 1.1);
+    drawPoly(ctx, [[23, 4.2], [32, 4.0], [37.5, 5.2], [32, 6.2], [23, 6.5]], lCol, outline, 1.1);
+    drawPoly(ctx, [[23, -2.3], [33, -1.9], [42, 0], [33, 1.9], [23, 2.3]], rCol, outline, 1.15);
+    drawPoly(ctx, [[25, -0.8], [35, -0.6], [40, 0], [35, 0.6], [25, 0.8]], '#FFFFFF');
+  } else if (variant === 'spear_vortex') {
+    // Vortex Sovereign Lance: black-gold geo spearhead + sharp golden diamond point!
+    drawPoly(ctx, [[16, -1.6], [20, -4.5], [24, -1.6], [24, 1.6], [20, 4.5], [16, 1.6]], '#FACC15', outline, 1);
+    drawPoly(ctx, [[22, -4.8], [31, -3.5], [41.5, 0], [31, 3.5], [22, 4.8]], '#18181B', outline, 1.2);
+    drawPoly(ctx, [[25, -2.6], [33, -2.1], [39.5, 0], [33, 2.1], [25, 2.6]], rCol);
+    drawPoly(ctx, [[26, -0.9], [33, -0.7], [37.5, 0], [33, 0.7], [26, 0.9]], '#FFFFFF');
+  } else if (variant === 'spear_volt') {
+    // Arc Core Lightning Spear: twin forked prongs framing glowing yellow crystal core!
+    drawPoly(ctx, [[20, -2.5], [26, -6.5], [38.5, -4.4], [32, -2.5], [25, -1.5]], lCol, outline, 1.1);
+    drawPoly(ctx, [[20, 2.5], [26, 6.5], [38.5, 4.4], [32, 2.5], [25, 1.5]], lCol, outline, 1.1);
+    drawPoly(ctx, [[24, 0], [28.5, -3.0], [34.5, 0], [28.5, 3.0]], rCol, outline, 1);
+    // Crackling cyan lightning between prongs
+    if (Math.floor(time * 18) % 2 === 0) {
+      ctx.strokeStyle = '#67E8F9';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(35, -4);
+      ctx.lineTo(31, 0);
+      ctx.lineTo(36, 4);
+      ctx.stroke();
+    }
+  } else if (variant === 'spear_glaive') {
+    // Curved Eastern Guan-Dao / Halberd Blade!
+    drawPoly(ctx, [[20, -2.5], [24, -2.5], [24, 2.5], [20, 2.5]], '#EAB308', outline, 1);
+    drawPoly(
+      ctx,
+      [
+        [23, -1.6],
+        [30, -4.8],
+        [38.5, -5.8],
+        [42.5, -2.5],
+        [35, 2.4],
+        [23, 2.2],
+      ],
+      lCol,
+      outline,
+      1.2
+    );
+    drawPoly(ctx, [[26, -1.2], [32, -3.6], [39.5, -4.5], [37, -0.5], [26, 0.5]], rCol);
+  } else {
+    // Classic sharp diamond/leaf winged spearhead!
+    drawPoly(ctx, [[20, -5.5], [23, -2], [23, 2], [20, 5.5], [22, 0]], '#EAB308', outline, 1);
+    drawPoly(ctx, [[22, -4.4], [30, -3.2], [41, 0], [30, 3.2], [22, 4.4]], lCol, outline, 1.2);
+    drawPoly(ctx, [[24, -2.0], [31, -1.5], [38.5, 0], [24, 0]], rCol);
+    drawPoly(ctx, [[25, -0.6], [33, -0.4], [37, 0], [33, 0.4], [25, 0.6]], '#FFFFFF');
+  }
+
+  if (weapon.hasEye) {
+    drawWeaponEyeAt(ctx, 25, 0, time, weapon.eyeColor || rCol, 2.7);
+  }
+  ctx.restore();
+}
+
+// Unified ultra-crisp Recurve Bow + Glowing Feathered Arrow renderer!
+function drawCrispBowCore(
+  ctx: CanvasRenderingContext2D,
+  weapon: RiderWeapon,
+  time: number,
+  options: { scale?: number; pull?: number } = {}
+) {
+  const sc = options.scale ?? 1;
+  const pull = options.pull ?? (0.5 + 0.5 * Math.sin(time * 7)) * 4.5;
+  const lCol = weapon.bladeLeftColor || '#EAB308';
+  const rCol = weapon.bladeRightColor || '#FFFFFF';
+  const outline = '#09090B';
+
+  ctx.save();
+  if (sc !== 1) ctx.scale(sc, sc);
+
+  // Curved arched bow limbs with dark outline & bright edge highlights
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-4, -15.5);
+  ctx.quadraticCurveTo(6.5, -10, 4.5, 0);
+  ctx.quadraticCurveTo(6.5, 10, -4, 15.5);
+  ctx.stroke();
+
+  ctx.strokeStyle = lCol;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-4, -15.5);
+  ctx.quadraticCurveTo(6.5, -10, 4.5, 0);
+  ctx.quadraticCurveTo(6.5, 10, -4, 15.5);
+  ctx.stroke();
+
+  ctx.strokeStyle = rCol;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-2, -13);
+  ctx.quadraticCurveTo(5.2, -8, 4, 0);
+  ctx.quadraticCurveTo(5.2, 8, -2, 13);
+  ctx.stroke();
+
+  // Ornate center riser handle (or living blinking eye!)
+  drawPoly(ctx, [[2.5, -3.5], [6.2, -2.8], [6.2, 2.8], [2.5, 3.5]], '#EAB308', outline, 1);
+
+  // Taut animated glowing bowstring
+  ctx.strokeStyle = rCol;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-4, -15);
+  ctx.lineTo(-4.5 - pull, 0);
+  ctx.lineTo(-4, 15);
+  ctx.stroke();
+
+  // Nocked Arrow with feathered fletching + crisp shaft + SHARP triangular arrowhead!
+  const tailX = -5 - pull;
+  const headX = 16.5;
+  // Feathered tail fletching
+  drawPoly(ctx, [[tailX - 2, -2.8], [tailX + 3, -1], [tailX + 1, 0], [tailX + 3, 1], [tailX - 2, 2.8]], lCol, outline, 0.8);
+  // Arrow shaft
+  drawPoly(ctx, [[tailX, -0.9], [headX - 3, -0.9], [headX - 3, 0.9], [tailX, 0.9]], '#FFFFFF', outline, 0.7);
+  // Sharp triangular arrowhead
+  drawPoly(ctx, [[headX - 5, -3.6], [headX + 3.5, 0], [headX - 5, 3.6], [headX - 3.2, 0]], rCol, outline, 1);
+  drawPoly(ctx, [[headX - 3.2, -1.5], [headX + 1.5, 0], [headX - 3.2, 1.5]], '#FFFFFF');
+
+  if (weapon.weaponStyle === 'eye_bow' || weapon.hasEye) {
+    drawWeaponEyeAt(ctx, 4.5, 0, time, weapon.eyeColor || '#EF4444', 2.7);
   }
   ctx.restore();
 }
@@ -1022,7 +1985,11 @@ export function drawRiderSprite(
     px(ctx, x - 15, y + 1, 9, 2, '#FACC15');
     px(ctx, x + 6, y + 1, 9, 2, '#FACC15');
   }
-  if (style === 'dark_lord' || style === 'dragon_knight') {
+  if (style === 'dark_lord') {
+    const phCol = skin.hornColor || '#FACC15';
+    drawPoly(ctx, [[x - 14, y + 2], [x - 19, y - 5], [x - 10, y + 1]], phCol, '#09090B', 0.9);
+    drawPoly(ctx, [[x + 14, y + 2], [x + 19, y - 5], [x + 10, y + 1]], phCol, '#09090B', 0.9);
+  } else if (style === 'dragon_knight') {
     px(ctx, x - 16, y - 3, 3, 4, skin.hornColor || '#FACC15');
     px(ctx, x + 13, y - 3, 3, 4, skin.hornColor || '#FACC15');
   }
@@ -1065,66 +2032,39 @@ export function drawRiderSprite(
 
   if (wStyle === 'cursed_eye') {
     drawCursedEyeBlade(ctx, x, y, time, options.eyeSwordMode ?? 1, options.lunge || 0);
+  } else if (wStyle === 'cursed_eye_classic') {
+    drawCursedEyeBladeClassic(ctx, x, y, time, options.eyeSwordMode ?? 1, options.lunge || 0);
   } else if (wStyle === 'ganjang_flame') {
     drawGanjangBlade(ctx, x, y, time, options.lunge || 0);
-  } else if (wStyle === 'greatsword_2h' || weapon.isTwoHanded) {
-    drawGreatsword2H(ctx, x, y, weapon, time, options.lunge || 0);
-  } else if (wStyle === 'eye_sword') {
-    // Animated Sword with Living Trackable Eye + Pulsing Energy Edge!
+  } else if (
+    wStyle === 'sword_1h' ||
+    wStyle === 'greatsword_2h' ||
+    wStyle === 'dark_lord_sword' ||
+    wStyle === 'eye_sword' ||
+    wStyle === 'katana_iaido' ||
+    weapon.isTwoHanded
+  ) {
     ctx.save();
-    ctx.translate(x + 12, y + 11);
-    ctx.rotate(-0.62 + (options.lunge || 0) * 1.1);
-    px(ctx, -4, -1, 5, 3, '#18181B');
-    px(ctx, 1, -5, 4, 11, '#FACC15');
-    for (let i = 0; i < 24; i++) {
-      const shimmer = (i + Math.floor(time * 16)) % 5 === 0 ? '#FFFFFF' : lCol;
-      px(ctx, 5 + i, -3, 2, 6, shimmer);
-      px(ctx, 5 + i, -1, 2, 2, rCol);
-    }
-    px(ctx, 29, -2, 3, 4, '#FFFFFF');
-    drawLivingWeaponEye(7, 0, 3);
+    const rot =
+      wStyle === 'dark_lord_sword' || wStyle === 'greatsword_2h' || weapon.isTwoHanded
+        ? -0.82 + (options.lunge || 0) * 1.42
+        : wStyle === 'katana_iaido'
+        ? -0.52 + (options.lunge || 0) * 1.2
+        : -0.64 + (options.lunge || 0) * 1.15;
+    ctx.translate(x + (weapon.isTwoHanded ? 7 : 12), y + 11);
+    ctx.rotate(rot);
+    drawCrispSwordCore(ctx, weapon, time);
     ctx.restore();
   } else if (wStyle === 'bow' || wStyle === 'eye_bow') {
-    // Animated Energy Bow with Bending Bowstring + Drawn Glowing Arrow!
-    const drawCycle = 0.5 + 0.5 * Math.sin(time * 7);
-    const pull = Math.round(drawCycle * 4);
     ctx.save();
     ctx.translate(x + 14, y + 6);
-    // Curved bow limbs
-    px(ctx, -1, -14, 4, 6, lCol);
-    px(ctx, 3, -9, 3, 6, lCol);
-    px(ctx, 4, -3, 3, 12, rCol);
-    px(ctx, 3, 9, 3, 6, lCol);
-    px(ctx, -1, 15, 4, 6, lCol);
-    // Glowing animated bowstring
-    ctx.strokeStyle = rCol;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, -13);
-    ctx.lineTo(-4 - pull, 3);
-    ctx.lineTo(0, 19);
-    ctx.stroke();
-    // Glowing Arrow nocked and pulsing!
-    px(ctx, -4 - pull, 2, 20 + pull, 2, '#FFFFFF');
-    px(ctx, 15, 0, 4, 6, rCol);
-    if (wStyle === 'eye_bow' || weapon.hasEye) drawLivingWeaponEye(5, 3, 3);
+    drawCrispBowCore(ctx, weapon, time);
     ctx.restore();
   } else if (wStyle === 'axe' || wStyle === 'eye_axe') {
-    // Animated Double-Bit / Halberd War Axe with Energy Sparks & Optional Living Eye!
     ctx.save();
-    ctx.translate(x + 12, y + 12);
-    ctx.rotate(-0.55 + (options.lunge || 0) * 1.15);
-    px(ctx, -3, -2, 28, 3, '#451A03');
-    px(ctx, 16, -9, 9, 18, shade);
-    px(ctx, 18, -11, 7, 22, lCol);
-    const edgeGlow = Math.floor(time * 14) % 2 === 0 ? '#FFFFFF' : rCol;
-    px(ctx, 24, -10, 2, 20, edgeGlow);
-    if (wStyle === 'eye_axe' || weapon.hasEye) {
-      drawLivingWeaponEye(19, 0, 3);
-    } else if (Math.floor(time * 12) % 2 === 0) {
-      px(ctx, 25, -13, 2, 2, rCol);
-      px(ctx, 25, 11, 2, 2, rCol);
-    }
+    ctx.translate(x + 11, y + 12);
+    ctx.rotate(-0.6 + (options.lunge || 0) * 1.2);
+    drawCrispAxeCore(ctx, weapon, time);
     ctx.restore();
   } else if (wStyle === 'pistol') {
     // Animated Recoil + Muzzle Spark Pistol!
@@ -1157,47 +2097,35 @@ export function drawRiderSprite(
       px(ctx, x + 24, y + 6, 5, 7, rCol);
       px(ctx, x + 26, y + 8, 5, 3, '#FFFFFF');
     }
-  } else if (wStyle === 'spear') {
-    // Animated Lance / Cyan Rune Halberd!
+  } else if (wStyle === 'spear' || wStyle === 'trident') {
     ctx.save();
     ctx.translate(x + 10, y + 12);
-    ctx.rotate(-0.48 + (options.lunge || 0) * 0.9);
-    px(ctx, -14, -1, 38, 2, '#92400E');
-    px(ctx, 22, -6, 6, 12, lCol);
-    px(ctx, 27, -4, 9, 8, lCol);
-    px(ctx, 35, -2, 6, 4, '#FFFFFF');
-    if (Math.floor(time * 14) % 2 === 0) px(ctx, 24, -8, 2, 16, rCol);
+    ctx.rotate(-0.48 + (options.lunge || 0) * 0.92);
+    drawCrispSpearCore(ctx, weapon, time);
     ctx.restore();
   } else if (wStyle === 'scythe') {
-    // Animated Grim Soul Scythe with Glowing Crescent & Optional Living Eye!
+    // Animated Grim Soul Scythe with Sharp Curved Crescent & Optional Living Eye!
     ctx.save();
     ctx.translate(x + 12, y + 12);
     ctx.rotate(-0.45 + (options.lunge || 0) * 1.15);
-    px(ctx, -14, -1, 40, 2, '#27272A');
-    px(ctx, 22, -2, 6, 15, lCol);
-    px(ctx, 14, 11, 13, 5, lCol);
-    px(ctx, 9, 13, 8, 3, rCol);
+    drawPoly(ctx, [[-14, -1.3], [26, -1.3], [26, 1.3], [-14, 1.3]], '#27272A', '#09090B', 1);
+    drawPoly(
+      ctx,
+      [
+        [22, -2],
+        [28, 0],
+        [26, 14],
+        [15, 19],
+        [5, 17],
+        [14, 13],
+        [21, 9],
+      ],
+      lCol,
+      '#09090B',
+      1.15
+    );
+    drawPoly(ctx, [[15, 15.5], [6, 16.8], [16, 13.2], [23, 10]], rCol);
     if (weapon.hasEye) drawLivingWeaponEye(24, 1, 3);
-    if (Math.floor(time * 12) % 2 === 0) px(ctx, 8, 15, 3, 2, '#FFFFFF');
-    ctx.restore();
-  } else if (wStyle === 'dark_lord_sword') {
-    // Massive Dark Lord Runeblade with Horned Skull Crossguard & Pulsing Void/Magma Veins!
-    ctx.save();
-    ctx.translate(x + 9, y + 12);
-    ctx.rotate(-0.78 + (options.lunge || 0) * 1.38);
-    px(ctx, -9, -2, 10, 4, '#18181B');
-    px(ctx, 1, -8, 4, 16, '#FACC15');
-    px(ctx, 0, -9, 2, 3, rCol);
-    px(ctx, 0, 6, 2, 3, rCol);
-    px(ctx, 5, -5, 32, 10, '#09090B');
-    px(ctx, 6, -4, 30, 8, lCol);
-    px(ctx, 36, -2, 5, 4, rCol);
-    // Pulsing animated dark rune veins & embers!
-    for (let i = 0; i < 6; i++) {
-      const pulseCol = (i + Math.floor(time * 14)) % 3 === 0 ? '#FFFFFF' : rCol;
-      px(ctx, 8 + i * 5, -1, 3, 2, pulseCol);
-    }
-    if (weapon.hasEye) drawLivingWeaponEye(3, 0, 3);
     ctx.restore();
   } else if (wStyle === 'hammer') {
     // Titan Animated Warhammer with crackling shockwaves!
@@ -1213,20 +2141,6 @@ export function drawRiderSprite(
       px(ctx, 32, -8, 2, 16, '#FFFFFF');
     }
     if (weapon.hasEye) drawLivingWeaponEye(24, 0, 3);
-    ctx.restore();
-  } else if (wStyle === 'katana_iaido') {
-    // Sleek Iaido Katana with trailing ribbon/petals!
-    ctx.save();
-    ctx.translate(x + 12, y + 11);
-    ctx.rotate(-0.48 + (options.lunge || 0) * 1.2);
-    px(ctx, -6, -1, 7, 2, '#18181B');
-    px(ctx, 1, -4, 2, 8, '#FACC15');
-    for (let i = 0; i < 28; i++) {
-      px(ctx, 3 + i, -2 - Math.floor(i * 0.08), 2, 3, i % 4 === Math.floor(time * 16) % 4 ? '#FFFFFF' : lCol);
-    }
-    const trail = Math.sin(time * 16) * 2;
-    px(ctx, 18, 2 + trail, 4, 2, rCol);
-    px(ctx, 26, -5 - trail, 3, 2, '#FFFFFF');
     ctx.restore();
   } else if (wStyle === 'staff') {
     // Archmage Astral Staff with Floating Orbiting Crystal Orb!
@@ -1286,7 +2200,6 @@ export function drawRiderSprite(
     px(ctx, x + 21, y + 5, 5, 3, '#FFFFFF');
     px(ctx, x + 21, y + 9, 6, 3, rCol);
     px(ctx, x + 21, y + 13, 5, 3, '#FFFFFF');
-    // Glowing dragon energy core gem (or blinking abyssal eye!)
     if (weapon.hasEye) {
       drawLivingWeaponEye(x + 14, y + 11, 3);
     } else {
@@ -1294,7 +2207,6 @@ export function drawRiderSprite(
       px(ctx, x + 13, y + 10, 3, 3, rCol);
     }
   } else if (wStyle === 'claw') {
-    // Twin Razor Demon/Wolverine Gauntlet Claws!
     const swipe = Math.round(Math.sin(time * 10) * 1.5);
     px(ctx, x + 10, y + 10, 6, 6, lCol);
     for (let c = 0; c < 3; c++) {
@@ -1304,20 +2216,7 @@ export function drawRiderSprite(
     for (let c = 0; c < 2; c++) {
       px(ctx, x - 26, y + 9 + c * 3 - swipe, 8, 2, rCol);
     }
-  } else if (wStyle === 'trident') {
-    // Royal Sea/Devil Trident with crackling prongs!
-    ctx.save();
-    ctx.translate(x + 11, y + 12);
-    ctx.rotate(-0.48 + (options.lunge || 0) * 0.95);
-    px(ctx, -14, -1, 38, 2, '#FACC15');
-    px(ctx, 22, -7, 3, 14, lCol);
-    px(ctx, 25, -7, 11, 2, lCol);
-    px(ctx, 25, -1, 14, 2, '#FFFFFF');
-    px(ctx, 25, 5, 11, 2, lCol);
-    if (Math.floor(time * 12) % 2 === 0) px(ctx, 35, -8, 2, 16, rCol);
-    ctx.restore();
   } else if (wStyle === 'chakram') {
-    // Spinning Energy Bladed Ring Chakram orbiting the hand!
     const cx = x + 18 + (options.lunge || 0) * 12;
     const cy = y + 8;
     px(ctx, cx - 7, cy - 7, 14, 14, lCol);
@@ -1327,54 +2226,42 @@ export function drawRiderSprite(
       px(ctx, cx + Math.round(Math.cos(ba) * 8), cy + Math.round(Math.sin(ba) * 8), 3, 3, '#FFFFFF');
     }
   } else if (wStyle === 'twin_dagger') {
-    // Dual Assassin Kris/Kukri Daggers with shadow wisps!
-    px(ctx, x - 18, y + 10, 4, 4, '#27272A');
-    px(ctx, x - 24, y + 2, 4, 10, rCol);
-    px(ctx, x + 12, y + 11, 4, 3, '#27272A');
-    px(ctx, x + 16, y + 3, 5, 11, lCol);
-    px(ctx, x + 18, y + 1, 3, 5, '#FFFFFF');
-    if (Math.floor(time * 14) % 2 === 0) {
-      px(ctx, x + 21, y + 2, 2, 3, rCol);
-    }
-  } else if (weapon.mode === 'bait_dual') {
-    px(ctx, x - 16, y + 11, 5, 2, '#475569');
-    for (let i = 0; i < 16; i++) {
-      px(ctx, x - 15 - Math.floor(i * 0.5), y + 11 - i, 3, 2, '#94A3B8');
-      px(ctx, x - 16 - Math.floor(i * 0.5), y + 11 - i, 1, 2, '#F1F5F9');
-    }
-    px(ctx, x + 12, y + 12, 4, 3, '#18181B');
-    px(ctx, x + 15, y + 10, 3, 6, '#64748B');
-    for (let i = 0; i < 20; i++) {
-      px(ctx, x + 17 + i, y + 10 - Math.floor(i * 0.52), 3, 3, '#CBD5E1');
-      px(ctx, x + 17 + i, y + 10 - Math.floor(i * 0.52), 2, 1, '#FFFFFF');
-    }
-  } else if (weapon.mode === 'dual' || weapon.mode === 'thunder') {
-    for (let i = 0; i < 18; i++) {
-      px(ctx, x - 14 - Math.floor(i * 0.6), y + 12 - i, 3, 2, rCol);
-      if (i % 4 === 0) px(ctx, x - 15 - Math.floor(i * 0.6), y + 12 - i, 1, 2, '#FFFFFF');
-    }
-    px(ctx, x - 16, y + 11, 5, 2, shade);
-    px(ctx, x + 12, y + 12, 4, 3, '#18181B');
-    px(ctx, x + 15, y + 10, 3, 6, shade);
-    for (let i = 0; i < 22; i++) {
-      px(ctx, x + 17 + i, y + 10 - Math.floor(i * 0.55), 3, 3, lCol);
-      px(ctx, x + 17 + i, y + 10 - Math.floor(i * 0.55), 2, 1, '#FFFFFF');
-    }
-    if ((weapon.mode === 'thunder' || weapon.animated) && Math.floor(time * 16) % 2 === 0) {
-      px(ctx, x + 22, y - 2, 2, 5, '#FEF08A');
-      px(ctx, x + 31, y - 5, 2, 4, '#FB7185');
-    }
+    // Dual crisp sharp daggers!
+    ctx.save();
+    ctx.translate(x - 15, y + 11);
+    ctx.rotate(-2.2);
+    drawPoly(ctx, [[0, -2.5], [14, -2], [20, 0], [14, 2], [0, 2.5]], rCol, '#09090B', 1);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(x + 13, y + 11);
+    ctx.rotate(-0.7 + (options.lunge || 0) * 1.1);
+    drawPoly(ctx, [[0, -2.5], [15, -2], [21, 0], [15, 2], [0, 2.5]], lCol, '#09090B', 1);
+    drawPoly(ctx, [[3, -0.7], [17, 0], [3, 0.7]], '#FFFFFF');
+    ctx.restore();
+  } else if (weapon.mode === 'bait_dual' || weapon.mode === 'dual' || weapon.mode === 'thunder') {
+    // Crisp Dual Swords (Offhand + Mainhand both rendered with sharp triangular tips!)
+    ctx.save();
+    ctx.translate(x - 15, y + 11);
+    ctx.rotate(-2.15 - (options.lunge || 0) * 0.6);
+    drawCrispSwordCore(
+      ctx,
+      { ...weapon, bladeLeftColor: rCol, bladeRightColor: '#FFFFFF', isTwoHanded: false },
+      time,
+      { scale: 0.78 }
+    );
+    ctx.restore();
+    ctx.save();
+    ctx.translate(x + 13, y + 11);
+    ctx.rotate(-0.62 + (options.lunge || 0) * 1.18);
+    drawCrispSwordCore(ctx, weapon, time, { scale: 0.92 });
+    ctx.restore();
   } else if (weapon.mode === 'hiragana' || weapon.mode === 'katakana') {
-    px(ctx, x + 12, y + 12, 4, 3, '#18181B');
-    px(ctx, x + 15, y + 10, 3, 6, shade);
-    for (let i = 0; i < 22; i++) {
-      const curve = weapon.mode === 'katakana' ? 0 : Math.floor(Math.sin((i / 22) * Math.PI) * -3);
-      px(ctx, x + 17 + i, y + 10 - Math.floor(i * 0.55) + curve, 3, 3, lCol);
-      px(ctx, x + 17 + i, y + 10 - Math.floor(i * 0.55) + curve, 2, 1, '#FFFFFF');
-    }
-    if (weapon.animated && Math.floor(time * 14) % 2 === 0) {
-      px(ctx, x + 24, y + 2, 3, 3, rCol);
-    }
+    // Hiragana Blade / Katakana Edge with razor-sharp curved/straight geometry!
+    ctx.save();
+    ctx.translate(x + 13, y + 11);
+    ctx.rotate(-0.62 + (options.lunge || 0) * 1.15);
+    drawCrispSwordCore(ctx, weapon, time, { scale: 0.9 });
+    ctx.restore();
   } else if (!isDead && Math.floor(time * 10) % 2 === 0) {
     px(ctx, x + 14, y + 11, 2, 2, '#FEF08A');
     px(ctx, x + 16, y + 14, 2, 2, '#FFD21E');
@@ -1406,7 +2293,7 @@ export function drawRiderSprite(
       px(ctx, x + 1, y - 7, 3, 2, p.visorGlow);
     }
   } else if (style === 'dragon_knight') {
-    // Sweeping Dragon Fang Crest Helm!
+    // Classic Bahamut Dragon Horns & Fierce Slit Visor Helm
     const hCol = skin.hornColor || trim;
     px(ctx, x - 10, y - 22, 4, 9, hCol);
     px(ctx, x + 6, y - 22, 4, 9, hCol);
@@ -1552,8 +2439,15 @@ export function drawRiderSprite(
     }
   }
 
-  // HANDY SHIELD in off-hand when NOT using a 2-Handed Greatsword!
-  if (options.shield && options.shield.shape !== 'none' && !weapon.isTwoHanded && wStyle !== 'greatsword_2h') {
+  // HANDY SHIELD in off-hand when NOT using a 2-Handed Greatsword or Bow!
+  if (
+    options.shield &&
+    options.shield.shape !== 'none' &&
+    !weapon.isTwoHanded &&
+    wStyle !== 'greatsword_2h' &&
+    wStyle !== 'bow' &&
+    wStyle !== 'eye_bow'
+  ) {
     drawShieldPixel(ctx, x - 12, y + 14, options.shield, Boolean(options.guard), time);
   }
 
@@ -2983,7 +3877,65 @@ export function drawActiveFx(ctx: CanvasRenderingContext2D, fx: ActiveFx) {
       ctx.restore();
     }
 
-    if (fx.element === 'dual') {
+    if (fx.element === 'arrow') {
+      // Crisp feathered energy Arrow flying straight from Bow (76, 62) -> target enemy (ex, ey), bursting on impact!
+      const sx = 76;
+      const sy = 62;
+      const flyT = Math.min(1, t / 0.5);
+      const ax = sx + (ex - sx) * flyT;
+      const ay = sy + (ey - sy) * flyT;
+      const ang = Math.atan2(ey - sy, ex - sx);
+      ctx.save();
+      // Glowing arrow wind trail
+      ctx.globalAlpha = Math.max(0, 0.85 * (1 - Math.max(0, (t - 0.52) / 0.48)));
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx + (ex - sx) * Math.max(0, flyT - 0.45), sy + (ey - sy) * Math.max(0, flyT - 0.45));
+      ctx.lineTo(ax, ay);
+      ctx.stroke();
+      // Crisp flying arrow with feathers & triangular arrowhead!
+      ctx.translate(ax, ay);
+      ctx.rotate(ang);
+      drawPoly(ctx, [[-12, -2.6], [-7, -0.9], [-9, 0], [-7, 0.9], [-12, 2.6]], fx.color, '#09090B', 0.8);
+      drawPoly(ctx, [[-9, -0.8], [4, -0.8], [4, 0.8], [-9, 0.8]], '#FFFFFF');
+      drawPoly(ctx, [[1, -3.5], [10, 0], [1, 3.5], [3, 0]], fx.accent, '#09090B', 1);
+      ctx.restore();
+      if (t >= 0.45) {
+        const hitT = (t - 0.45) / 0.55;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - hitT);
+        ctx.strokeStyle = fx.accent;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 4 + hitT * 18, 0, Math.PI * 2);
+        ctx.stroke();
+        drawPoly(ctx, [[ex - 9, ey], [ex + 9, ey - 2], [ex + 9, ey + 2]], '#FFFFFF');
+        ctx.restore();
+      }
+    } else if (fx.element === 'spear_thrust') {
+      // Piercing Lance / Trident thrust streak + shockwave!
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(ex - 42, ey + 8);
+      ctx.lineTo(ex + 18, ey - 6);
+      ctx.stroke();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ex - 36, ey + 6.5);
+      ctx.lineTo(ex + 22, ey - 7);
+      ctx.stroke();
+      ctx.strokeStyle = fx.accent;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(ex + 6, ey - 2, 5 + t * 14, 10 + t * 8, -0.25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else if (fx.element === 'dual') {
       ctx.globalAlpha = Math.max(0, 1 - t);
       ctx.strokeStyle = '#FFD21E';
       ctx.lineWidth = 3.5;
@@ -3074,8 +4026,23 @@ export function renderBattleScene(ctx: CanvasRenderingContext2D, state: BattleSc
   // Sort enemies back-to-front by Y for crisp JRPG depth overlap
   const ordered = [...state.enemies].sort((a, b) => a.y - b.y);
   for (const en of ordered) {
-    if (en.defeated) continue;
-    const isSelected = en.uid === state.selectedUid;
+    const dp = en.deathProgress ?? (en.defeated ? 1 : 0);
+    if (en.defeated && dp >= 1) continue;
+    const isSelected = !en.defeated && en.uid === state.selectedUid;
+
+    if (en.defeated) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - dp * 0.92);
+      ctx.translate(Math.round(en.x + dp * 6), Math.round(en.y + dp * 7));
+      ctx.rotate(dp * 0.22);
+      drawMonsterSprite(ctx, 0, 0, en.species, state.time, {
+        hurt: true,
+        silhouette: dp > 0.45 && Math.floor(dp * 12) % 2 === 0,
+      });
+      ctx.restore();
+      continue;
+    }
+
     drawMonsterSprite(ctx, en.x, en.y, en.species, state.time, {
       hurt: en.hurt > 0,
       lunge: en.lunge,
@@ -3305,22 +4272,21 @@ export function drawWeaponIcon(
   const pulse = Math.floor(time * 10) % 2 === 0;
   if (ws === 'cursed_eye') {
     drawCursedEyeBlade(ctx, 0, 22, time, eyeMode, 0);
+  } else if (ws === 'cursed_eye_classic') {
+    drawCursedEyeBladeClassic(ctx, 0, 22, time, eyeMode, 0);
   } else if (ws === 'ganjang_flame') {
     drawGanjangBlade(ctx, 0, 24, time, 0);
-  } else if (ws === 'dark_lord_sword') {
-    ctx.translate(28, 30);
+  } else if (
+    ws === 'sword_1h' ||
+    ws === 'dark_lord_sword' ||
+    ws === 'greatsword_2h' ||
+    ws === 'katana_iaido' ||
+    ws === 'eye_sword' ||
+    weapon.isTwoHanded
+  ) {
+    ctx.translate(18, 38);
     ctx.rotate(-0.78);
-    px(ctx, -18, -2, 8, 4, '#18181B');
-    px(ctx, -10, -8, 4, 16, '#FACC15');
-    px(ctx, -6, -4, 30, 8, '#09090B');
-    px(ctx, -5, -3, 28, 6, weapon.bladeLeftColor);
-    px(ctx, 0, -1, 20, 2, pulse ? '#FFFFFF' : weapon.bladeRightColor);
-    if (weapon.hasEye) {
-      px(ctx, -6, -3, 6, 6, '#FFFFFF');
-      px(ctx, -4, -2, 2, 4, weapon.eyeColor || '#EF4444');
-    }
-  } else if (ws === 'greatsword_2h' || weapon.isTwoHanded) {
-    drawGreatsword2H(ctx, 4, 30, weapon, time, 0);
+    drawCrispSwordCore(ctx, weapon, time, { scale: 0.92 });
   } else if (ws === 'hammer') {
     ctx.translate(28, 28);
     ctx.rotate(-0.68);
@@ -3328,14 +4294,6 @@ export function drawWeaponIcon(
     px(ctx, 6, -12, 14, 24, weapon.bladeLeftColor);
     px(ctx, 8, -13, 10, 4, pulse ? '#FFFFFF' : weapon.bladeRightColor);
     px(ctx, 8, 9, 10, 4, pulse ? '#FFFFFF' : weapon.bladeRightColor);
-  } else if (ws === 'katana_iaido') {
-    ctx.translate(28, 28);
-    ctx.rotate(-0.68);
-    px(ctx, -18, -1, 8, 3, '#18181B');
-    px(ctx, -10, -5, 3, 10, '#FACC15');
-    px(ctx, -7, -2, 32, 3, weapon.bladeLeftColor);
-    px(ctx, -5, -2, 28, 1, '#FFFFFF');
-    if (pulse) px(ctx, 16, -6, 4, 2, weapon.bladeRightColor);
   } else if (ws === 'staff') {
     ctx.translate(28, 28);
     ctx.rotate(-0.72);
@@ -3367,10 +4325,7 @@ export function drawWeaponIcon(
     px(ctx, 21, -2, 5, 4, sp);
     px(ctx, 17, -11, 4, 4, weapon.bladeRightColor);
     px(ctx, 17, 7, 4, 4, weapon.bladeRightColor);
-    if (weapon.hasEye) {
-      px(ctx, 11, -3, 6, 6, '#FFFFFF');
-      px(ctx, 13, -2, 2, 4, weapon.eyeColor || '#EF4444');
-    }
+    if (weapon.hasEye) drawWeaponEyeAt(ctx, 14, 0, time, weapon.eyeColor || '#EF4444', 3);
   } else if (ws === 'gauntlet') {
     px(ctx, 12, 18, 24, 20, weapon.bladeLeftColor);
     px(ctx, 14, 15, 20, 4, '#FACC15');
@@ -3378,8 +4333,7 @@ export function drawWeaponIcon(
     px(ctx, 35, 25, 10, 4, weapon.bladeRightColor);
     px(ctx, 35, 33, 9, 4, '#FFFFFF');
     if (weapon.hasEye) {
-      px(ctx, 19, 23, 10, 10, '#FFFFFF');
-      px(ctx, 22, 25, 4, 6, weapon.eyeColor || '#A855F7');
+      drawWeaponEyeAt(ctx, 24, 28, time, weapon.eyeColor || '#A855F7', 4.5);
     } else {
       px(ctx, 20, 24, 8, 8, pulse ? '#FFFFFF' : weapon.bladeRightColor);
       px(ctx, 22, 26, 4, 4, weapon.bladeRightColor);
@@ -3389,14 +4343,6 @@ export function drawWeaponIcon(
     for (let c = 0; c < 3; c++) {
       px(ctx, 24, 20 + c * 5, 18 - c * 2, 3, c % 2 === 0 ? weapon.bladeRightColor : '#FFFFFF');
     }
-  } else if (ws === 'trident') {
-    ctx.translate(28, 28);
-    ctx.rotate(-0.72);
-    px(ctx, -20, -2, 34, 3, '#FACC15');
-    px(ctx, 14, -10, 4, 20, weapon.bladeLeftColor);
-    px(ctx, 18, -10, 12, 3, weapon.bladeLeftColor);
-    px(ctx, 18, -2, 16, 4, '#FFFFFF');
-    px(ctx, 18, 7, 12, 3, weapon.bladeLeftColor);
   } else if (ws === 'chakram') {
     px(ctx, 16, 16, 24, 24, weapon.bladeLeftColor);
     px(ctx, 21, 21, 14, 14, '#09090B');
@@ -3405,37 +4351,18 @@ export function drawWeaponIcon(
       px(ctx, 26 + Math.round(Math.cos(a) * 14), 26 + Math.round(Math.sin(a) * 14), 5, 5, '#FFFFFF');
     }
   } else if (ws === 'twin_dagger') {
-    px(ctx, 12, 14, 6, 22, weapon.bladeLeftColor);
-    px(ctx, 14, 10, 3, 18, '#FFFFFF');
-    px(ctx, 32, 18, 6, 22, weapon.bladeRightColor);
-    px(ctx, 34, 14, 3, 18, '#FFFFFF');
+    ctx.translate(15, 38);
+    ctx.rotate(-0.95);
+    drawPoly(ctx, [[0, -3.5], [18, -2.5], [27, 0], [18, 2.5], [0, 3.5]], weapon.bladeLeftColor, '#09090B', 1.2);
+    ctx.translate(4, 12);
+    drawPoly(ctx, [[0, -3.5], [18, -2.5], [27, 0], [18, 2.5], [0, 3.5]], weapon.bladeRightColor, '#09090B', 1.2);
   } else if (ws === 'bow' || ws === 'eye_bow') {
     ctx.translate(28, 28);
-    px(ctx, -4, -18, 5, 9, weapon.bladeLeftColor);
-    px(ctx, 1, -10, 4, 20, weapon.bladeRightColor);
-    px(ctx, -4, 9, 5, 9, weapon.bladeLeftColor);
-    ctx.strokeStyle = weapon.bladeRightColor;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-2, -16);
-    ctx.lineTo(-12, 0);
-    ctx.lineTo(-2, 16);
-    ctx.stroke();
-    px(ctx, -12, -1, 28, 2, '#FFFFFF');
-    if (weapon.hasEye) {
-      px(ctx, -1, -3, 7, 6, '#FFFFFF');
-      px(ctx, 1, -2, 3, 4, weapon.eyeColor || '#EF4444');
-    }
+    drawCrispBowCore(ctx, weapon, time, { scale: 1.25 });
   } else if (ws === 'axe' || ws === 'eye_axe') {
-    ctx.translate(28, 28);
-    ctx.rotate(-0.65);
-    px(ctx, -20, -2, 36, 4, '#78350F');
-    px(ctx, 6, -12, 12, 24, weapon.bladeLeftColor);
-    px(ctx, 15, -10, 4, 20, weapon.bladeRightColor);
-    if (weapon.hasEye) {
-      px(ctx, 7, -3, 7, 6, '#FFFFFF');
-      px(ctx, 9, -2, 3, 4, weapon.eyeColor || '#F97316');
-    }
+    ctx.translate(20, 36);
+    ctx.rotate(-0.74);
+    drawCrispAxeCore(ctx, weapon, time, { scale: 1.15 });
   } else if (ws === 'pistol' || ws === 'dual_pistol') {
     px(ctx, 12, 20, 26, 8, weapon.bladeLeftColor);
     px(ctx, 14, 22, 20, 3, weapon.bladeRightColor);
@@ -3444,42 +4371,34 @@ export function drawWeaponIcon(
       px(ctx, 20, 11, 22, 6, weapon.bladeRightColor);
       px(ctx, 20, 16, 6, 8, '#18181B');
     }
-    if (weapon.hasEye) {
-      px(ctx, 22, 21, 6, 5, '#FFFFFF');
-      px(ctx, 24, 22, 2, 3, weapon.eyeColor || '#EF4444');
-    }
-  } else if (ws === 'spear' || ws === 'scythe') {
-    ctx.translate(28, 28);
+    if (weapon.hasEye) drawWeaponEyeAt(ctx, 25, 23, time, weapon.eyeColor || '#EF4444', 3);
+  } else if (ws === 'spear' || ws === 'trident') {
+    ctx.translate(18, 38);
+    ctx.rotate(-0.74);
+    drawCrispSpearCore(ctx, weapon, time, { scale: 0.94 });
+  } else if (ws === 'scythe') {
+    ctx.translate(19, 36);
     ctx.rotate(-0.72);
-    px(ctx, -22, -2, 42, 4, '#78350F');
-    if (ws === 'spear') {
-      px(ctx, 16, -7, 14, 14, weapon.bladeLeftColor);
-      px(ctx, 24, -4, 10, 8, weapon.bladeRightColor);
-    } else {
-      px(ctx, 14, -4, 7, 22, weapon.bladeLeftColor);
-      px(ctx, 4, 14, 16, 6, weapon.bladeRightColor);
-      if (weapon.hasEye) {
-        px(ctx, 14, -3, 6, 6, '#FFFFFF');
-        px(ctx, 16, -2, 2, 4, weapon.eyeColor || '#34D399');
-      }
-    }
+    drawPoly(ctx, [[-14, -1.5], [26, -1.5], [26, 1.5], [-14, 1.5]], '#27272A', '#09090B', 1);
+    drawPoly(ctx, [[22, -2], [28, 0], [26, 14], [15, 19], [5, 17], [14, 13], [21, 9]], weapon.bladeLeftColor, '#09090B', 1.2);
+    drawPoly(ctx, [[15, 15.5], [6, 16.8], [16, 13.2], [23, 10]], weapon.bladeRightColor);
+    if (weapon.hasEye) drawWeaponEyeAt(ctx, 24, 1, time, weapon.eyeColor || '#34D399', 3);
   } else if (weapon.mode === 'fist') {
     px(ctx, 16, 18, 24, 20, '#E4E4E7');
     px(ctx, 18, 16, 20, 6, '#FFD21E');
     px(ctx, 18, 34, 20, 6, '#DC2626');
   } else {
-    ctx.translate(28, 28);
+    ctx.translate(18, 38);
     ctx.rotate(-0.78);
-    px(ctx, -18, -2, 8, 4, '#451A03');
-    px(ctx, -10, -7, 4, 14, '#FACC15');
-    px(ctx, -6, -3, 28, 6, weapon.bladeLeftColor);
-    px(ctx, -6, -1, 26, 2, weapon.bladeRightColor || '#FFFFFF');
-    if (weapon.hasEye) {
-      px(ctx, -5, -3, 6, 6, '#FFFFFF');
-      px(ctx, -3, -2, 2, 4, weapon.eyeColor || '#FEF08A');
-    }
+    drawCrispSwordCore(ctx, weapon, time, { scale: 0.92 });
     if (weapon.mode === 'dual' || weapon.mode === 'bait_dual') {
-      px(ctx, -4, 7, 22, 4, weapon.bladeRightColor);
+      ctx.translate(2, 11);
+      drawCrispSwordCore(
+        ctx,
+        { ...weapon, bladeLeftColor: weapon.bladeRightColor || '#CBD5E1', bladeRightColor: '#FFFFFF' },
+        time,
+        { scale: 0.72 }
+      );
     }
   }
   ctx.restore();

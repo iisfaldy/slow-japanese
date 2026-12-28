@@ -1111,24 +1111,91 @@ export function drawExtraFlashcardScene(ctx: CanvasRenderingContext2D, scene: st
       return true;
     }
     case 'fireworks_night': {
-      r(ctx, 0, 0, W, H, '#09090B');
-      const cols = ['#FACC15', '#EC4899', '#38BDF8', '#FFFFFF'];
-      for (const [fx, fy] of [[50, 34], [112, 28], [80, 52]]) {
-        for (let i = 0; i < 12; i++) {
-          const a = (Math.PI * 2 * i) / 12;
-          r(ctx, fx + Math.cos(a) * 18, fy + Math.sin(a) * 18, 4, 4, cols[i % cols.length]);
+      // Deep indigo night sky with vibrant multi-color bursts over red torii lantern frame, shrine & glowing sakura!
+      sky(ctx, '#020617', '#0F172A', '#1E1B4B', 76);
+      // Twinkling night stars
+      for (let i = 0; i < 22; i++) r(ctx, (i * 29 + 7) % W, (i * 13 + 3) % 52, 1, 1, '#E2E8F0');
+      // Layered colorful chrysanthemum fireworks bursts
+      const bursts: [number, number, number, string, string][] = [
+        [34, 24, 18, '#F8FAFC', '#F472B6'],
+        [78, 22, 23, '#FEF08A', '#F43F5E'],
+        [124, 26, 17, '#34D399', '#38BDF8'],
+        [102, 42, 11, '#E879F9', '#FDE047'],
+        [52, 44, 10, '#38BDF8', '#FFFFFF'],
+      ];
+      for (const [fx, fy, rad, c1, c2] of bursts) {
+        for (let i = 0; i < 16; i++) {
+          const a = (Math.PI * 2 * i) / 16;
+          for (let d = 4; d <= rad; d += 4) {
+            r(ctx, fx + Math.cos(a) * d, fy + Math.sin(a) * d, d > rad - 5 ? 2 : 1.5, d > rad - 5 ? 2 : 1.5, d % 8 === 0 ? c1 : c2);
+          }
         }
+        circle(ctx, fx, fy, 2.5, '#FFFFFF');
+      }
+      // Illuminated shrine roof & glowing pink sakura tree on right
+      r(ctx, 110, 62, 34, 18, '#7C2D12');
+      poly(ctx, [[104, 62], [127, 52], [150, 62]], '#334155', '#94A3B8');
+      r(ctx, 120, 68, 14, 10, '#FEF08A');
+      r(ctx, 140, 62, 4, 20, '#451A03');
+      circle(ctx, 142, 54, 11, '#F472B6'); circle(ctx, 134, 58, 8, '#FBCFE8'); circle(ctx, 150, 58, 8, '#EC4899');
+      // Red torii lantern stage frame on left/horizon
+      r(ctx, 6, 56, 4, 28, '#DC2626'); r(ctx, 42, 56, 4, 28, '#DC2626'); r(ctx, 78, 56, 4, 28, '#DC2626');
+      r(ctx, 2, 53, 86, 4, '#B91C1C'); r(ctx, 4, 60, 82, 2, '#991B1B');
+      for (let lx = 10; lx <= 74; lx += 9) {
+        r(ctx, lx, 62, 5, 7, '#EF4444');
+        r(ctx, lx + 1, 64, 3, 3, '#FEF08A');
+      }
+      // Distant dark ground & cheering crowd silhouette
+      r(ctx, 0, 80, W, 20, '#09090B');
+      for (let cx = 2; cx < W; cx += 6) {
+        const ch = 6 + ((cx * 7) % 5);
+        circle(ctx, cx + 2, 84 - ch + 6, 2.5, '#0F172A');
+        r(ctx, cx, 86 - ch + 6, 5, ch + 10, '#09090B');
       }
       return true;
     }
     case 'sunflower_field': {
-      sky(ctx, '#0284C7', '#38BDF8', '#BAE6FD', 56);
-      r(ctx, 0, 56, W, 44, '#16A34A');
-      for (const sx of [38, 80, 122]) {
-        r(ctx, sx - 2, 46, 4, 38, '#14532D');
-        circle(ctx, sx, 46, 13, '#FACC15');
-        circle(ctx, sx, 46, 6, '#78350F');
+      sky(ctx, '#0284C7', '#38BDF8', '#E0F2FE', 50);
+      // Soft cumulus clouds
+      circle(ctx, 28, 22, 8, '#FFFFFF'); circle(ctx, 38, 20, 10, '#FFFFFF'); circle(ctx, 48, 23, 7, '#FFFFFF');
+      circle(ctx, 118, 18, 7, '#FFFFFF'); circle(ctx, 128, 16, 9, '#FFFFFF'); circle(ctx, 138, 19, 6, '#FFFFFF');
+      // Lush rolling green hill & layered foliage meadow
+      poly(ctx, [[0, 56], [42, 46], [100, 54], [160, 44], [160, 100], [0, 100]], '#15803D');
+      r(ctx, 0, 58, W, 42, '#166534');
+      // Helper-like layered radiant sunflowers (back row small, front row bold close-up)
+      const flowers: [number, number, number][] = [
+        [18, 56, 9], [52, 52, 10], [106, 52, 10], [142, 56, 9],
+        [36, 70, 14], [80, 58, 19], [124, 70, 14],
+      ];
+      for (const [fx, fy, fr] of flowers) {
+        // Thick stem & broad serrated green leaves
+        r(ctx, fx - 2, fy + fr * 0.4, 4, H - fy, '#14532D');
+        r(ctx, fx - 1, fy + fr * 0.4, 1.5, H - fy, '#22C55E');
+        poly(ctx, [[fx - 2, fy + fr + 6], [fx - fr - 2, fy + fr], [fx - 4, fy + fr + 14]], '#22C55E', '#14532D');
+        poly(ctx, [[fx + 2, fy + fr + 8], [fx + fr + 2, fy + fr + 2], [fx + 4, fy + fr + 16]], '#16A34A', '#14532D');
+        // Back orange-gold petal ring
+        for (let i = 0; i < 16; i++) {
+          const a = (Math.PI * 2 * i) / 16;
+          circle(ctx, fx + Math.cos(a) * (fr * 0.95), fy + Math.sin(a) * (fr * 0.95), fr * 0.28, '#EA580C');
+        }
+        // Bright sunny yellow front petals
+        for (let i = 0; i < 16; i++) {
+          const a = (Math.PI * 2 * i) / 16 + 0.19;
+          circle(ctx, fx + Math.cos(a) * (fr * 0.88), fy + Math.sin(a) * (fr * 0.88), fr * 0.24, '#FACC15');
+          circle(ctx, fx + Math.cos(a) * (fr * 0.92), fy + Math.sin(a) * (fr * 0.92), fr * 0.1, '#FEF08A');
+        }
+        // Textured Fibonacci-like dark brown seed center
+        circle(ctx, fx, fy, fr * 0.56, '#451A03');
+        circle(ctx, fx, fy, fr * 0.46, '#78350F');
+        for (let dy = -fr * 0.35; dy <= fr * 0.35; dy += 3) {
+          for (let dx = -fr * 0.35; dx <= fr * 0.35; dx += 3) {
+            if (dx * dx + dy * dy < fr * fr * 0.2) r(ctx, fx + dx, fy + dy, 1.5, 1.5, (Math.round(dx + dy) % 2 === 0) ? '#92400E' : '#D97706');
+          }
+        }
       }
+      // Drifting golden pollen & tiny butterfly
+      r(ctx, 64, 34, 2, 2, '#FEF08A'); r(ctx, 98, 28, 2, 2, '#FEF08A');
+      r(ctx, 108, 36, 3, 2, '#F472B6'); r(ctx, 111, 36, 3, 2, '#F472B6');
       return true;
     }
     case 'maple_leaf': {
@@ -1169,12 +1236,50 @@ export function drawExtraFlashcardScene(ctx: CanvasRenderingContext2D, scene: st
       return true;
     }
     case 'festival_lantern': {
-      r(ctx, 0, 0, W, H, '#09090B');
-      r(ctx, 0, 18, W, 2, '#94A3B8');
-      for (const lx of [36, 80, 124]) {
-        r(ctx, lx - 12, 26, 24, 38, '#EF4444');
-        r(ctx, lx - 8, 22, 16, 4, '#09090B'); r(ctx, lx - 8, 64, 16, 4, '#09090B');
-        r(ctx, lx - 10, 38, 20, 14, '#FEF08A');
+      // Inspired by reference: dark night sky with 2 giant golden-purple chrysanthemum fireworks above 2 ornate lantern-covered dashi floats!
+      sky(ctx, '#020617', '#1E1B4B', '#312E81', 78);
+      for (let i = 0; i < 18; i++) r(ctx, (i * 31 + 5) % W, (i * 11 + 4) % 44, 1, 1, '#F8FAFC');
+      // Two giant spherical golden-purple chrysanthemum fireworks
+      const shells: [number, number, number][] = [[44, 28, 26], [116, 26, 28]];
+      for (const [fx, fy, rad] of shells) {
+        const glow = ctx.createRadialGradient(fx, fy, 2, fx, fy, rad + 8);
+        glow.addColorStop(0, 'rgba(254,240,138,0.45)');
+        glow.addColorStop(0.55, 'rgba(192,132,252,0.22)');
+        glow.addColorStop(1, 'rgba(2,6,23,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(fx, fy, rad + 8, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 20; i++) {
+          const a = (Math.PI * 2 * i) / 20;
+          for (let d = 4; d <= rad; d += 3.5) {
+            r(ctx, fx + Math.cos(a) * d, fy + Math.sin(a) * d, 2, 2, d < rad * 0.45 ? '#FFFFFF' : d < rad * 0.78 ? '#FACC15' : '#C084FC');
+          }
+        }
+      }
+      // Two ornate tiered Japanese dashi / mikoshi festival floats glowing with rows of warm paper lanterns
+      for (const baseX of [16, 92]) {
+        // Dark timber base & wheels
+        r(ctx, baseX + 4, 78, 44, 14, '#451A03');
+        circle(ctx, baseX + 12, 92, 6, '#18181B'); circle(ctx, baseX + 40, 92, 6, '#18181B');
+        // Tiered vermilion & gold roof structure
+        poly(ctx, [[baseX - 2, 54], [baseX + 26, 44], [baseX + 54, 54]], '#7F1D1D', '#FACC15');
+        r(ctx, baseX + 2, 54, 48, 24, '#450A0A');
+        r(ctx, baseX + 10, 38, 32, 8, '#7F1D1D');
+        poly(ctx, [[baseX + 4, 38], [baseX + 26, 31], [baseX + 48, 38]], '#991B1B', '#FDE047');
+        // Rows of bright glowing warm yellow-white chochin lanterns!
+        for (let row = 0; row < 3; row++) {
+          const ly = 56 + row * 7;
+          for (let lx = baseX + 4; lx <= baseX + 42; lx += 7) {
+            r(ctx, lx, ly, 5, 5, '#FEF08A');
+            r(ctx, lx + 1, ly + 1, 3, 3, '#FFFFFF');
+          }
+        }
+        // Upper lantern crest
+        for (let lx = baseX + 13; lx <= baseX + 35; lx += 6) r(ctx, lx, 40, 4, 5, '#FEF08A');
+      }
+      // Foreground crowd silhouette enjoying matsuri
+      r(ctx, 0, 88, W, 12, '#09090B');
+      for (let cx = 0; cx < W; cx += 7) {
+        circle(ctx, cx + 3, 89 - (cx % 3), 2.5, '#18181B');
       }
       return true;
     }
@@ -1443,14 +1548,43 @@ export function drawExtraFlashcardScene(ctx: CanvasRenderingContext2D, scene: st
       return true;
     }
     case 'flower_meadow': {
-      sky(ctx, '#38BDF8', '#BAE6FD', '#E0F2FE', 54);
-      r(ctx, 0, 54, W, 46, '#22C55E');
-      for (let i = 0; i < 6; i++) {
-        const fx = 20 + i * 24;
-        r(ctx, fx, 64, 3, 22, '#14532D');
-        circle(ctx, fx + 1, 62, 7, i % 2 === 0 ? '#EC4899' : '#FACC15');
-        circle(ctx, fx + 1, 62, 3, '#FFFFFF');
+      sky(ctx, '#0284C7', '#38BDF8', '#E0F2FE', 50);
+      // Soft sunlit clouds & warm corner glow
+      circle(ctx, 26, 20, 8, '#FFFFFF'); circle(ctx, 36, 18, 10, '#FFFFFF'); circle(ctx, 46, 21, 7, '#FFFFFF');
+      circle(ctx, 130, 16, 10, '#FEF08A');
+      // Layered rolling sunlit hills
+      poly(ctx, [[0, 56], [48, 42], [112, 52], [160, 40], [160, 100], [0, 100]], '#4ADE80');
+      poly(ctx, [[0, 66], [62, 52], [126, 62], [160, 54], [160, 100], [0, 100]], '#22C55E');
+      r(ctx, 0, 72, W, 28, '#16A34A');
+      // Lush grass blades across meadow
+      for (let gx = 4; gx < W; gx += 6) {
+        r(ctx, gx, 64 + ((gx * 5) % 28), 1.5, 6, '#14532D');
       }
+      // Rich variety of layered multi-petal flowers (tulips, sakura blossoms, daisies, lavender)
+      const blossoms: [number, number, string, string, string][] = [
+        [20, 72, '#EC4899', '#FBCFE8', '#FEF08A'],
+        [44, 64, '#F43F5E', '#FDA4AF', '#FACC15'],
+        [68, 76, '#A855F7', '#E9D5FF', '#FEF08A'],
+        [92, 62, '#FFFFFF', '#E0F2FE', '#FACC15'],
+        [116, 74, '#F97316', '#FED7AA', '#FEF9C3'],
+        [140, 66, '#EC4899', '#F9A8D4', '#FFFFFF'],
+        [32, 84, '#FACC15', '#FEF08A', '#EA580C'],
+        [80, 84, '#EC4899', '#FCE7F3', '#FACC15'],
+        [128, 86, '#38BDF8', '#BAE6FD', '#FFFFFF'],
+      ];
+      for (const [fx, fy, outer, inner, center] of blossoms) {
+        r(ctx, fx - 1, fy, 2, 16, '#14532D');
+        poly(ctx, [[fx, fy + 8], [fx - 6, fy + 4], [fx - 2, fy + 12]], '#22C55E');
+        poly(ctx, [[fx + 1, fy + 9], [fx + 7, fy + 5], [fx + 2, fy + 13]], '#15803D');
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI * 2 * i) / 6;
+          circle(ctx, fx + Math.cos(a) * 6.5, fy + Math.sin(a) * 6.5, 4, outer);
+          circle(ctx, fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 2, inner);
+        }
+        circle(ctx, fx, fy, 3.2, center);
+      }
+      // Drifting petals & tiny sky butterflies
+      r(ctx, 56, 30, 3, 2, '#FBCFE8'); r(ctx, 108, 38, 3, 2, '#FBCFE8'); r(ctx, 74, 42, 2, 2, '#FEF08A');
       return true;
     }
     case 'big_tree': {
@@ -2143,20 +2277,62 @@ export function drawExtraFlashcardScene(ctx: CanvasRenderingContext2D, scene: st
       return true;
     }
     case 'cap_hat': {
-      sky(ctx, '#38BDF8', '#BAE6FD', '#FEF9C3', 70);
-      r(ctx, 0, 70, W, 30, '#22C55E');
-      circle(ctx, 134, 20, 10, '#FACC15');
-      // Classic red-and-white Japanese baseball cap with curved visor
-      r(ctx, 36, 68, 92, 6, 'rgba(20,83,45,0.38)');
-      circle(ctx, 72, 52, 28, '#DC2626');
-      r(ctx, 44, 52, 56, 18, '#DC2626');
-      // White front crown panel + embroidered star badge
-      poly(ctx, [[56, 26], [88, 26], [96, 56], [48, 56]], '#FFFFFF');
-      circle(ctx, 72, 42, 6, '#FACC15');
-      // Top button & curved visor brim extending right
-      circle(ctx, 72, 23, 4, '#991B1B');
-      poly(ctx, [[64, 58], [128, 62], [122, 70], [64, 69]], '#991B1B', '#09090B');
-      r(ctx, 68, 60, 52, 3, '#EF4444');
+      // Clean neutral studio backdrop showcasing an unmistakable 3/4 classic baseball cap
+      sky(ctx, '#E0F2FE', '#F1F5F9', '#CBD5E1', 74);
+      r(ctx, 0, 74, W, 26, '#94A3B8');
+      r(ctx, 0, 74, W, 2, '#E2E8F0');
+      // Soft ground shadow beneath cap
+      ctx.fillStyle = 'rgba(15,23,42,0.22)';
+      ctx.beginPath(); ctx.ellipse(82, 76, 52, 7, 0, 0, Math.PI * 2); ctx.fill();
+      // Back & side dome crown (navy blue classic baseball cap with smooth curve)
+      ctx.fillStyle = '#1E3A8A';
+      ctx.beginPath();
+      ctx.moveTo(32, 64);
+      ctx.bezierCurveTo(32, 24, 102, 22, 104, 58);
+      ctx.lineTo(32, 66);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 2; ctx.stroke();
+      // Front-right lighter royal blue curved panel
+      ctx.fillStyle = '#2563EB';
+      ctx.beginPath();
+      ctx.moveTo(64, 29);
+      ctx.bezierCurveTo(92, 28, 103, 44, 104, 58);
+      ctx.lineTo(66, 62);
+      ctx.quadraticCurveTo(62, 42, 64, 29);
+      ctx.closePath();
+      ctx.fill();
+      // Stitched 6-panel seams & ventilation eyelets
+      ctx.strokeStyle = '#93C5FD'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(64, 29); ctx.quadraticCurveTo(50, 44, 48, 63); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(64, 29); ctx.quadraticCurveTo(66, 44, 68, 61); ctx.stroke();
+      circle(ctx, 56, 42, 1.5, '#0F172A'); circle(ctx, 79, 40, 1.5, '#0F172A');
+      // Subtle white embroidered front emblem
+      circle(ctx, 84, 47, 5, '#FFFFFF'); circle(ctx, 84, 47, 2.5, '#1E3A8A');
+      // Top crown button
+      ctx.fillStyle = '#172554';
+      ctx.beginPath(); ctx.ellipse(64, 28, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
+      // Inner shadow band right under crown
+      r(ctx, 33, 62, 71, 4, '#0F172A');
+      // Realistic curved front visor brim projecting forward-right
+      ctx.fillStyle = '#1D4ED8';
+      ctx.beginPath();
+      ctx.moveTo(68, 58);
+      ctx.quadraticCurveTo(108, 56, 134, 66);
+      ctx.quadraticCurveTo(126, 73, 102, 73);
+      ctx.quadraticCurveTo(78, 72, 64, 64);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 2; ctx.stroke();
+      // Darker underside of visor for crisp 3D depth
+      ctx.fillStyle = '#0F172A';
+      ctx.beginPath();
+      ctx.moveTo(68, 64);
+      ctx.quadraticCurveTo(98, 71, 130, 68);
+      ctx.quadraticCurveTo(116, 73, 98, 73);
+      ctx.quadraticCurveTo(76, 72, 66, 66);
+      ctx.closePath();
+      ctx.fill();
       return true;
     }
     case 'umbrella_rain': {

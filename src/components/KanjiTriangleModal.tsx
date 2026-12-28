@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Volume2 } from 'lucide-react';
 import type { BattlePrompt, PromptDetailInfo } from '../data/riderRpgData';
 import { speakJapanese } from '../utils/japanese';
+import { SentenceRomaji } from './SentenceRomaji';
+
+const KANJI_RE = /[\u3400-\u4dbf\u4e00-\u9faf]/;
 
 export interface KanjiTriangleModalProps {
   prompt: BattlePrompt;
@@ -185,11 +188,16 @@ export const KanjiTriangleModal: React.FC<KanjiTriangleModalProps> = ({
                   {info.exampleJp}
                 </div>
               )}
-              {info.exampleRomaji && (
+              {info.exampleRomaji && !KANJI_RE.test(info.exampleRomaji) ? (
                 <div className="text-[10.5px] font-mono italic text-zinc-300/90 leading-snug">
                   {info.exampleRomaji}
                 </div>
-              )}
+              ) : info.exampleJp ? (
+                <SentenceRomaji
+                  text={info.exampleJp}
+                  className="text-[10.5px] font-mono italic !text-zinc-300/90 leading-snug"
+                />
+              ) : null}
               {info.exampleId && (
                 <div className="text-[11px] text-zinc-400 leading-snug">{info.exampleId}</div>
               )}

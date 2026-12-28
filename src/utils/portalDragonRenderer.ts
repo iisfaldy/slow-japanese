@@ -148,6 +148,7 @@ export interface DragonThemePalette {
   beamOuter: string;
   beamMid: string;
   beamCore: string;
+  hornStyle?: 'standard' | 'bull';
 }
 
 export const DEFAULT_DRAGON_PALETTE: DragonThemePalette = {
@@ -701,9 +702,35 @@ function drawHdDragonHead(
 
   const open = clamp01(jawOpen);
 
-  pPoly(ctx, [[-16, -24], [-48, -56], [-62, -62], [-34, -36], [-22, -16]], pal.hornDark, pal.outline, 3);
-  pPoly(ctx, [[-20, -24], [-48, -54], [-58, -59], [-36, -38]], pal.hornHi);
-  pPoly(ctx, [[-6, -26], [-26, -54], [-34, -56], [-18, -32], [-10, -20]], pal.hornMain, pal.outline, 2.5);
+  if (pal.hornStyle === 'bull') {
+    // Heavy forward-curving 3D Bull Horns sweeping up and then forward!
+    // Far curved bull horn
+    pPoly(
+      ctx,
+      [[-10, -24], [-22, -46], [-10, -64], [14, -72], [32, -64], [14, -56], [-4, -46], [-2, -22]],
+      pal.hornDark,
+      pal.outline,
+      3
+    );
+    pPoly(ctx, [[-14, -46], [-6, -60], [14, -67], [24, -62], [6, -54]], pal.hornMain);
+
+    // Near massive bull horn with layered 3D highlight & ridge rings
+    pPoly(
+      ctx,
+      [[-20, -20], [-34, -48], [-18, -72], [14, -80], [38, -68], [16, -58], [-8, -48], [-10, -16]],
+      pal.hornMain,
+      pal.outline,
+      3.2
+    );
+    pPoly(ctx, [[-26, -46], [-14, -66], [14, -75], [30, -66], [10, -60], [-14, -44]], pal.hornHi);
+    // Horn base armor rings
+    pRect(ctx, -26, -34, 14, 5, pal.hornDark);
+    pRect(ctx, -28, -44, 14, 4, pal.wingVein);
+  } else {
+    pPoly(ctx, [[-16, -24], [-48, -56], [-62, -62], [-34, -36], [-22, -16]], pal.hornDark, pal.outline, 3);
+    pPoly(ctx, [[-20, -24], [-48, -54], [-58, -59], [-36, -38]], pal.hornHi);
+    pPoly(ctx, [[-6, -26], [-26, -54], [-34, -56], [-18, -32], [-10, -20]], pal.hornMain, pal.outline, 2.5);
+  }
 
   pPoly(ctx, [[-24, -6], [-48, -14], [-30, 2]], pal.scaleSpec, pal.outline, 2.5);
   pPoly(ctx, [[-22, 4], [-44, 4], [-26, 14]], pal.hornMain, pal.outline, 2.5);

@@ -11,7 +11,8 @@ export type TransformDragonStyle =
   | 'wyvern'
   | 'shadow'
   | 'blaze'
-  | 'crimson';
+  | 'crimson'
+  | 'sovereign3d';
 
 export interface TransformDragonDef {
   id: number;
@@ -161,6 +162,28 @@ export const TRANSFORM_DRAGONS: TransformDragonDef[] = [
     spark: '#fb923c',
     style: 'crimson',
   },
+  {
+    id: 7,
+    key: 'astral-sovereign',
+    name: 'Astral Sovereign',
+    jpName: '紫星帝',
+    skill: 'Astral Hyper Cero',
+    body: '#7c3aed',
+    bodyDark: '#2e1065',
+    belly: '#f5d0fe',
+    bellyStripe: '#d946ef',
+    wing: '#4c1d95',
+    wingEdge: '#facc15',
+    eye: '#fef08a',
+    horn: '#facc15',
+    hornTip: '#f0abfc',
+    tailFlame: '#e879f9',
+    burstCore: '#ffffff',
+    burstMid: '#e879f9',
+    burstOuter: '#6d28d9',
+    spark: '#fde047',
+    style: 'sovereign3d',
+  },
 ];
 
 export interface DragonTransformResult {
@@ -177,6 +200,7 @@ interface DragonTransformArenaProps {
   playerHp: number;
   playerMaxHp: number;
   defenseMult: number; // aura + shield + pet damage reduction
+  muted?: boolean;
   onSelectDragon: (index: number) => void;
   onFinish: (result: DragonTransformResult) => void;
 }
@@ -299,6 +323,7 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
   playerHp,
   playerMaxHp,
   defenseMult,
+  muted = false,
   onSelectDragon,
   onFinish,
 }) => {
@@ -324,6 +349,15 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
 
   const finishEarlyRef = useRef<(() => void) | null>(null);
   const switchDragonRef = useRef<((idx: number) => void) | null>(null);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  const beamAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (muted && beamAudioRef.current) {
+      beamAudioRef.current.pause();
+    }
+  }, [muted]);
 
   const handleSelectDragon = (idx: number) => {
     const clamped = Math.max(0, Math.min(TRANSFORM_DRAGONS.length - 1, idx));
@@ -340,6 +374,20 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const beamAudio = new Audio('/assets/aistudio/audio-sengatan-laser-listrik__2__e0c73827.mp3');
+    beamAudio.loop = true;
+    beamAudio.volume = 0.78;
+    beamAudio.preload = 'auto';
+    beamAudioRef.current = beamAudio;
+    let wasFiringBeam = false;
+    const stopBeamAudio = () => {
+      if (wasFiringBeam || !beamAudio.paused) {
+        beamAudio.pause();
+        beamAudio.currentTime = 0;
+        wasFiringBeam = false;
+      }
+    };
 
     let W = window.innerWidth;
     let H = window.innerHeight;
@@ -490,7 +538,7 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
       if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         e.preventDefault();
       }
-      if (e.key >= '1' && e.key <= '6') {
+      if (e.key >= '1' && e.key <= '7') {
         const idx = parseInt(e.key, 10) - 1;
         if (idx !== activeIdxRef.current) {
           activeIdxRef.current = idx;
@@ -555,7 +603,14 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
         ? Math.sin(dragon.animTime * 6) * 2
         : Math.sin(dragon.animTime * 11) * 3.5;
       const flap = Math.sin(dragon.wingPhase) * (dragon.onGround ? 12 : 28);
-      const scale = d.style === 'wyvern' ? 1.12 : d.style === 'crimson' ? 1.1 : 1.04;
+      const scale =
+        d.style === 'sovereign3d'
+          ? 1.24
+          : d.style === 'wyvern'
+          ? 1.12
+          : d.style === 'crimson'
+          ? 1.1
+          : 1.04;
       const walk =
         Math.abs(dragon.vx) > 0.3 && dragon.onGround ? Math.sin(dragon.animTime * 18) * 7 : 0;
 
@@ -568,14 +623,232 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
       }
 
       // Subtle glowing transformation aura under/behind dragon
-      const glowR = 46 + (heat / 1000) * 26;
-      const ag = ctx.createRadialGradient(0, -40, 8, 0, -40, glowR);
-      ag.addColorStop(0, d.burstMid + '55');
+      const glowR = (d.style === 'sovereign3d' ? 68 : 46) + (heat / 1000) * 28;
+      const ag = ctx.createRadialGradient(0, -44, 8, 0, -44, glowR);
+      ag.addColorStop(0, d.burstMid + (d.style === 'sovereign3d' ? '88' : '55'));
+      if (d.style === 'sovereign3d') ag.addColorStop(0.55, d.burstOuter + '44');
       ag.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = ag;
       ctx.beginPath();
-      ctx.arc(0, -40, glowR, 0, Math.PI * 2);
+      ctx.arc(0, -44, glowR, 0, Math.PI * 2);
       ctx.fill();
+
+      if (d.style === 'sovereign3d') {
+        // Rotating 3D Celestial Rune Halo behind shoulders
+        ctx.save();
+        ctx.translate(-8, -56);
+        ctx.rotate(dragon.animTime * 1.4);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.5;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.arc(0, 0, 42, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#f0abfc';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const ang = (Math.PI * 2 * i) / 8;
+          ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#f0abfc';
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * 38, Math.sin(ang) * 38, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Volumetric 3D tail with golden-violet ridge spines & blazing plasma tip
+        const tw = Math.sin(dragon.animTime * 7.5) * 6;
+        const tailGrad = ctx.createLinearGradient(-82, -46, -18, -16);
+        tailGrad.addColorStop(0, '#4c1d95');
+        tailGrad.addColorStop(0.55, '#7c3aed');
+        tailGrad.addColorStop(1, '#c084fc');
+        ctx.fillStyle = tailGrad;
+        ctx.beginPath();
+        ctx.moveTo(-20, -28);
+        ctx.quadraticCurveTo(-48, -18 + tw * 0.4, -76, -34 + tw * 0.8);
+        ctx.lineTo(-70, -44 + tw * 0.8);
+        ctx.quadraticCurveTo(-44, -30 + tw * 0.4, -18, -40);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#1e1b4b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Blazing magenta-gold tail orb
+        const tg = ctx.createRadialGradient(-78, -40 + tw, 1, -78, -40 + tw, 15);
+        tg.addColorStop(0, '#ffffff');
+        tg.addColorStop(0.45, '#e879f9');
+        tg.addColorStop(1, 'rgba(109,40,217,0)');
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.arc(-78, -40 + tw, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sculpted 3D Metallic Back Wing with glowing ribs
+        ctx.save();
+        ctx.translate(-12, -52);
+        ctx.rotate(((flap * 0.9) * Math.PI) / 180);
+        const wGrad = ctx.createLinearGradient(-64, -36, 0, 22);
+        wGrad.addColorStop(0, '#f0abfc');
+        wGrad.addColorStop(0.35, '#9333ea');
+        wGrad.addColorStop(1, '#1e1b4b');
+        ctx.fillStyle = wGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-28, -36);
+        ctx.lineTo(-68, -22);
+        ctx.lineTo(-56, -2);
+        ctx.lineTo(-60, 14);
+        ctx.lineTo(-40, 12);
+        ctx.lineTo(-28, 26);
+        ctx.lineTo(-10, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 1.4;
+        for (const [rx, ry] of [[-62, -20], [-52, -2], [-54, 12], [-28, 22]]) {
+          ctx.beginPath();
+          ctx.moveTo(-2, -2);
+          ctx.lineTo(rx, ry);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Rear leg shaded darker for depth
+        ctx.fillStyle = '#3b0764';
+        ctx.beginPath();
+        ctx.roundRect(-24 + walk, -20, 16, 20, 5);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-23 + walk, -4, 16, 4);
+
+        // 3D-shaded Armored Torso
+        const bodyGrad = ctx.createLinearGradient(-28, -68, 22, -14);
+        bodyGrad.addColorStop(0, '#a855f7');
+        bodyGrad.addColorStop(0.45, '#6d28d9');
+        bodyGrad.addColorStop(1, '#2e1065');
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.roundRect(-26, -66, 48, 52, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Specular highlight & layered belly armor plates
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.beginPath();
+        ctx.ellipse(-8, -54, 10, 16, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        const bellyGrad = ctx.createLinearGradient(-8, -56, 20, -18);
+        bellyGrad.addColorStop(0, '#fdf4ff');
+        bellyGrad.addColorStop(0.6, '#f0abfc');
+        bellyGrad.addColorStop(1, '#a21caf');
+        ctx.fillStyle = bellyGrad;
+        ctx.beginPath();
+        ctx.roundRect(-6, -58, 24, 38, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#d946ef';
+        ctx.lineWidth = 1.8;
+        for (const sy of [-49, -40, -31, -23]) {
+          ctx.beginPath();
+          ctx.moveTo(-4, sy);
+          ctx.lineTo(17, sy);
+          ctx.stroke();
+        }
+
+        // Golden dorsal spine crest
+        ctx.fillStyle = '#facc15';
+        for (const sy of [-58, -46, -34, -22]) {
+          ctx.beginPath();
+          ctx.moveTo(-25, sy);
+          ctx.lineTo(-34, sy - 4);
+          ctx.lineTo(-25, sy + 7);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Front leg with specular rim
+        const legGrad = ctx.createLinearGradient(4 - walk, -20, 22 - walk, 0);
+        legGrad.addColorStop(0, '#9333ea');
+        legGrad.addColorStop(1, '#3b0764');
+        ctx.fillStyle = legGrad;
+        ctx.beginPath();
+        ctx.roundRect(4 - walk, -20, 17, 20, 5);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(5 - walk, -4, 17, 4);
+
+        // Forearm claw
+        ctx.fillStyle = '#7c3aed';
+        ctx.beginPath();
+        ctx.roundRect(14, -48, 17, 9, 4);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(26, -42, 6, 7);
+
+        // 3D Sculpted Neck, Crowned Head & Glowing Snout
+        const headGrad = ctx.createLinearGradient(-8, -92, 38, -62);
+        headGrad.addColorStop(0, '#c084fc');
+        headGrad.addColorStop(0.5, '#6d28d9');
+        headGrad.addColorStop(1, '#2e1065');
+        ctx.fillStyle = headGrad;
+        ctx.beginPath();
+        ctx.roundRect(-8, -88, 38, 28, 9);
+        ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Sculpted snout & metallic lower jaw
+        ctx.fillStyle = headGrad;
+        ctx.beginPath();
+        ctx.roundRect(16, -82, 24, 16, 6);
+        ctx.fill();
+        ctx.fillStyle = '#3b0764';
+        ctx.beginPath();
+        ctx.roundRect(16, -68, 22, 6, 3);
+        ctx.fill();
+        // Specular brow ridge
+        ctx.fillStyle = 'rgba(255,255,255,0.32)';
+        ctx.fillRect(2, -85, 22, 3);
+
+        // Swept golden royal horns with glowing tips
+        for (const [hx, hy, tx, ty] of [
+          [-6, -88, -24, -110],
+          [6, -88, -6, -108],
+        ]) {
+          const hg = ctx.createLinearGradient(hx, hy, tx, ty);
+          hg.addColorStop(0, '#b45309');
+          hg.addColorStop(0.55, '#facc15');
+          hg.addColorStop(1, '#f0abfc');
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.moveTo(hx - 4, hy);
+          ctx.lineTo(tx, ty);
+          ctx.lineTo(hx + 6, hy);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Luminous golden-white sovereign eye
+        ctx.fillStyle = '#fef08a';
+        ctx.shadowColor = '#e879f9';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.ellipse(18, -76, 5.5, 3.8, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#4c1d95';
+        ctx.fillRect(19, -78, 2, 4);
+
+        ctx.restore();
+        return;
+      }
 
       // Wagging Tail
       const tailWag = Math.sin(dragon.animTime * 7.5) * 6;
@@ -680,9 +953,11 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
       angle: number,
       heatRatio: number
     ) => {
+      const isHyper = d.style === 'sovereign3d';
+      const beamMult = isHyper ? 2.65 : 1;
       const length = Math.max(W, H) * 1.15;
       const pulse = Math.sin(dragon.animTime * (36 + heatRatio * 34)) * (5 + heatRatio * 5);
-      const scaleW = 0.52 + heatRatio * 0.85;
+      const scaleW = (0.52 + heatRatio * 0.85) * beamMult;
       const outerW = (40 + pulse) * scaleW;
       const midW = (22 + pulse * 0.55) * scaleW;
       const coreW = (10 + pulse * 0.3) * scaleW;
@@ -704,11 +979,25 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
       ctx.globalAlpha = 1;
       ctx.fillRect(0, -coreW / 2, length, coreW);
 
+      // Extra swirling shockwave rings along the colossal Sovereign hyper beam
+      if (isHyper) {
+        const ringOffset = (dragon.animTime * 520) % 90;
+        for (let rx = ringOffset; rx < length; rx += 90) {
+          ctx.strokeStyle = rx % 180 < 90 ? '#fde047' : '#f0abfc';
+          ctx.lineWidth = 3 + heatRatio * 2;
+          ctx.globalAlpha = 0.72;
+          ctx.beginPath();
+          ctx.ellipse(rx, 0, 14, outerW * 0.62, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
       // Jagged high-voltage lightning crackling along the beam (wilder at high stack!)
       ctx.strokeStyle = heatRatio > 0.78 ? '#ffffff' : d.spark;
-      ctx.lineWidth = 2 + heatRatio * 2;
+      ctx.lineWidth = (isHyper ? 3.5 : 2) + heatRatio * 2;
       ctx.beginPath();
-      const segs = 22;
+      const segs = isHyper ? 28 : 22;
       for (let i = 0; i < segs; i++) {
         const bx = i * 32;
         const by = (Math.random() - 0.5) * outerW * (1.2 + heatRatio * 0.6);
@@ -820,6 +1109,18 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
         dragon.firing = false;
       }
 
+      if (dragon.firing && !mutedRef.current) {
+        if (!wasFiringBeam || beamAudio.paused) {
+          wasFiringBeam = true;
+          if (beamAudio.currentTime >= beamAudio.duration - 0.05) {
+            beamAudio.currentTime = 0;
+          }
+          beamAudio.play().catch(() => {});
+        }
+      } else {
+        stopBeamAudio();
+      }
+
       const mouth = getMouthPos();
       const beamAngle = Math.atan2(mouse.y - mouth.y, mouse.x - mouth.x);
       const beamEndX = mouth.x + Math.cos(beamAngle) * (Math.max(W, H) * 1.15);
@@ -828,7 +1129,7 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
       // CoC Inferno Tower beam hit detection & stack ramp (1 -> 1000!)
       let hitAnyThisFrame = false;
       if (dragon.firing) {
-        const hitPad = 24 + (heat / 1000) * 16;
+        const hitPad = (24 + (heat / 1000) * 16) * (d.style === 'sovereign3d' ? 2.65 : 1);
         for (const e of arenaEnemies) {
           if (e.defeated) continue;
           const distSq = pointToSegmentDistSq(e.x, e.y, mouth.x, mouth.y, beamEndX, beamEndY);
@@ -1258,6 +1559,8 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
     rafId = requestAnimationFrame(loop);
 
     return () => {
+      stopBeamAudio();
+      beamAudioRef.current = null;
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
       window.removeEventListener('keydown', onKeyDown);
@@ -1286,7 +1589,7 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
         style={{ imageRendering: 'pixelated' }}
       />
 
-      {/* TOP HUD: 6 Dragon Switcher Cards + Timer + Inferno Stack Meter */}
+      {/* TOP HUD: 7 Dragon Switcher Cards + Timer + Inferno Stack Meter */}
       <div className="fixed top-2.5 inset-x-0 flex flex-col items-center gap-2 px-2 pointer-events-none">
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-2 rounded-2xl bg-[#0b1020]/85 border border-white/15 backdrop-blur-md max-w-[96vw]">
           {TRANSFORM_DRAGONS.map((dr, idx) => {
@@ -1433,7 +1736,7 @@ export const DragonTransformArena: React.FC<DragonTransformArenaProps> = ({
         </div>
 
         <div className="px-3.5 py-1.5 rounded-xl bg-[#0b1020]/85 border border-white/15 backdrop-blur-md text-[11px] font-mono text-zinc-300 text-center">
-          <b className="text-white">[1–6]</b> Switch Dragon &nbsp;·&nbsp;
+          <b className="text-white">[1–7]</b> Switch Dragon &nbsp;·&nbsp;
           <b className="text-white">[A/D / ←→]</b> Walk &nbsp;·&nbsp;
           <b className="text-white">[Space / W]</b> Hold to Fly &nbsp;·&nbsp;
           <b className="text-white">[Hold Click / Touch]</b> Stack Beam (1→1000 DMG!)

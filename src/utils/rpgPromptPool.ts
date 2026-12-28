@@ -106,6 +106,14 @@ function kanaToRomaji(input: string): string {
   return out;
 }
 
+const HAS_KANJI_RE = /[\u3400-\u4dbf\u4e00-\u9faf]/;
+
+function kanaToCleanRomaji(input: string): string | undefined {
+  const rom = kanaToRomaji(input);
+  if (!rom || HAS_KANJI_RE.test(rom)) return undefined;
+  return rom;
+}
+
 function makeJukugo(
   level: JlptLevel,
   question: string,
@@ -273,7 +281,7 @@ for (const theme of KANJI_CARD_THEMES) {
       jlpt: c.jlpt,
       usage: `Tema ${theme.label} (${theme.jpLabel})`,
       exampleJp: c.exampleJp,
-      exampleRomaji: c.exampleJp ? kanaToRomaji(c.exampleJp.replace(c.kanji, c.reading)) : undefined,
+      exampleRomaji: c.exampleJp ? kanaToCleanRomaji(c.exampleJp.replace(c.kanji, c.reading)) : undefined,
       exampleId: c.exampleId,
     });
   }
@@ -307,7 +315,9 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
       const meaningText = (v.meanings || []).slice(0, 3).join(', ') || 'Kosakata JLPT';
       const usageText = v.pos?.length ? `Jenis kata: ${v.pos.slice(0, 2).join(', ')}` : `Kosakata level ${level}`;
       const exJp = existing?.exampleJp || ex0?.ja;
-      const exRomaji = existing?.exampleRomaji || (exJp ? kanaToRomaji(exJp.replace(v.word, hira)) : undefined);
+      const exRomaji = existing?.exampleRomaji && !HAS_KANJI_RE.test(existing.exampleRomaji)
+        ? existing.exampleRomaji
+        : (exJp ? kanaToCleanRomaji(exJp.replace(v.word, hira)) : undefined);
       const detail: PromptDetailInfo = {
         kanji: v.word,
         reading: hira,
@@ -450,9 +460,10 @@ export function buildStagePrompt(stage: BossStage): BattlePrompt {
         meaningId: 'Kosakata bahasa Jepang',
         jlpt: stage.tier,
       };
-    optionDetails[entry.answer] = enriched.exampleJp && !enriched.exampleRomaji
-      ? { ...enriched, exampleRomaji: kanaToRomaji(enriched.exampleJp.replace(enriched.kanji, enriched.reading)) }
-      : enriched;
+    optionDetails[entry.answer] =
+      enriched.exampleJp && (!enriched.exampleRomaji || HAS_KANJI_RE.test(enriched.exampleRomaji))
+        ? { ...enriched, exampleRomaji: kanaToCleanRomaji(enriched.exampleJp.replace(enriched.kanji, enriched.reading)) }
+        : enriched;
   }
 
   const options = shuffle(chosenEntries.map((e) => e.answer));

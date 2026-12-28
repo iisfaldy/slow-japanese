@@ -507,8 +507,10 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
       { x1: 318, y1: 152, x2: 274, y2: 96 },
     ];
 
-    const t0 = performance.now();
+    let lastNow = performance.now();
+    let simTimeMs = 0;
     let rafId = 0;
+    const slowWindowStartMs = Math.max(durationMs * 0.8, durationMs - 850);
 
     const finish = () => {
       if (doneRef.current) return;
@@ -517,9 +519,20 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
     };
 
     const render = (now: number) => {
-      const elapsedMs = now - t0;
-      const t = elapsedMs / 1000;
-      if (elapsedMs >= durationMs) {
+      const dtMs = Math.min(50, Math.max(0, now - lastNow));
+      lastNow = now;
+      // Smooth final-blow Overdrive slow-mo ("gerakan terakhir overdrive slowmo")!
+      let timeScale = 1.0;
+      if (simTimeMs >= slowWindowStartMs && simTimeMs < durationMs - 90) {
+        const sp = Math.max(
+          0,
+          Math.min(1, (simTimeMs - slowWindowStartMs) / Math.max(1, durationMs - slowWindowStartMs))
+        );
+        timeScale = sp < 0.8 ? 0.34 : lerp(0.34, 0.72, (sp - 0.8) / 0.2);
+      }
+      simTimeMs += dtMs * timeScale;
+      const t = simTimeMs / 1000;
+      if (simTimeMs >= durationMs) {
         finish();
         return;
       }
