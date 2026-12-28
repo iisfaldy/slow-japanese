@@ -14,6 +14,19 @@ import {
   EXTRA_ARMORS_PACK4,
   EXTRA_WEAPONS_PACK4,
 } from './riderExpansionPack4';
+import {
+  EXTRA_ARMORS_BRAND_30,
+  EXTRA_AURAS_20,
+  EXTRA_ITCH_SWORD_WEAPONS,
+} from './riderExpansionPack5';
+import {
+  EXTRA_OVERRIDES_20,
+  EXTRA_SHIELDS_20,
+} from './riderExpansionPack6';
+import {
+  EXTRA_ARMORS_PACK7,
+  EXTRA_OVERRIDES_DARK_20,
+} from './riderExpansionPack7';
 
 export type RiderElement = 'none' | 'fire' | 'water' | 'river' | 'wood' | 'wind' | 'lightning' | 'earth';
 export type RpgTier = 'KANA' | 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
@@ -38,7 +51,31 @@ export type MonsterSpriteKind =
   | 'humanoid_slime'
   | 'humanoid_ghost'
   | 'humanoid_elemental'
-  | 'another_rider';
+  | 'another_rider'
+  | 'spider'
+  | 'big_fly'
+  | 'dragonfly'
+  | 'moth'
+  | 'jp_yurei'
+  | 'skeleton'
+  | 'boss_arachne'
+  | 'boss_beelzebub'
+  | 'boss_dragonfly_lord'
+  | 'boss_moth_seraph'
+  | 'boss_yurei_empress'
+  | 'boss_bone_shogun'
+  | 'boss_lich_king'
+  | 'boss_slime_colossus'
+  | 'boss_daitengu'
+  | 'boss_oni_warlord'
+  | 'boss_kitsune_empress'
+  | 'boss_hydra'
+  | 'boss_mech_titan'
+  | 'boss_scarab_emperor'
+  | 'boss_thunder_raijin'
+  | 'boss_void_emperor'
+  | 'boss_seraph_warden'
+  | 'boss_ghost_phantom';
 
 export type AuraId =
   | 'aura-yellow'
@@ -50,7 +87,120 @@ export type AuraId =
   | 'aura-rose'
   | 'aura-orange'
   | 'aura-cyan'
-  | 'aura-void';
+  | 'aura-void'
+  | 'aura-black-purple'
+  | 'aura-purple-black'
+  | 'aura-ssj-crimson'
+  | 'aura-ssj-broly'
+  | 'aura-ssj-god-red'
+  | 'aura-ssj-rose-dark'
+  | 'aura-ssj-ego'
+  | 'aura-ssj-blue-kaioken'
+  | 'aura-ssj-gold-white'
+  | 'aura-ssj-mint-teal'
+  | 'aura-ssj-amber-flare'
+  | 'aura-ssj-cobalt-thunder'
+  | 'aura-ssj-eclipse-white'
+  | 'aura-ssj-emerald-gold'
+  | 'aura-ssj-magma-black'
+  | 'aura-ssj-ice-crystal'
+  | 'aura-ssj-neon-lime'
+  | 'aura-ssj-sakura-gold'
+  | 'aura-ssj-indigo-lightning'
+  | 'aura-ssj-yellow-black';
+
+export type ArenaBackgroundId =
+  | 'auto'
+  | 'savana'
+  | 'city_overturned'
+  | 'city_abandoned'
+  | 'city_skyscrapers'
+  | 'city_freeway'
+  | 'city_neon_ruin';
+
+export interface ArenaBackgroundOption {
+  id: ArenaBackgroundId;
+  name: string;
+  jpName: string;
+  subtitle: string;
+  swatchTop: string;
+  swatchBottom: string;
+}
+
+export const ARENA_BACKGROUNDS: ArenaBackgroundOption[] = [
+  {
+    id: 'savana',
+    name: 'Savana Hills',
+    jpName: '大草原',
+    subtitle: 'Original bright Savana meadow hills',
+    swatchTop: '#60A5FA',
+    swatchBottom: '#65A30D',
+  },
+  {
+    id: 'city_overturned',
+    name: 'Flipped Cars',
+    jpName: '廃車街',
+    subtitle: 'Destroyed avenue with overturned cars',
+    swatchTop: '#EA580C',
+    swatchBottom: '#334155',
+  },
+  {
+    id: 'city_abandoned',
+    name: 'Dead Suburb',
+    jpName: '廃屋区',
+    subtitle: 'Abandoned houses & overgrown ruins',
+    swatchTop: '#475569',
+    swatchBottom: '#3F6212',
+  },
+  {
+    id: 'city_skyscrapers',
+    name: 'Shattered Towers',
+    jpName: '崩壊ビル群',
+    subtitle: 'Broken skyscrapers & smoke plumes',
+    swatchTop: '#7F1D1D',
+    swatchBottom: '#18181B',
+  },
+  {
+    id: 'city_freeway',
+    name: 'Wrecked Road',
+    jpName: '崩落高速',
+    subtitle: 'Collapsed overpass & cracked messy road',
+    swatchTop: '#92400E',
+    swatchBottom: '#44403C',
+  },
+  {
+    id: 'city_neon_ruin',
+    name: 'Broken Neon City',
+    jpName: '廃墟霓虹街',
+    subtitle: 'Tilted poles, puddles & shattered Tokyo neon',
+    swatchTop: '#1E1B4B',
+    swatchBottom: '#0F172A',
+  },
+];
+
+export const DESTROYED_CITY_BG_CYCLE: Exclude<ArenaBackgroundId, 'auto'>[] = [
+  'city_overturned',
+  'city_abandoned',
+  'city_skyscrapers',
+  'city_freeway',
+  'city_neon_ruin',
+  'savana',
+];
+
+export function resolveMonsterArenaBg(
+  speciesIdOrIndex: string | number,
+  stageId = 1
+): Exclude<ArenaBackgroundId, 'auto'> {
+  if (typeof speciesIdOrIndex === 'number') {
+    const idx = Math.abs(speciesIdOrIndex) % DESTROYED_CITY_BG_CYCLE.length;
+    return DESTROYED_CITY_BG_CYCLE[idx];
+  }
+  let h = stageId * 17;
+  for (let i = 0; i < speciesIdOrIndex.length; i++) {
+    h = (h * 31 + speciesIdOrIndex.charCodeAt(i)) >>> 0;
+  }
+  return DESTROYED_CITY_BG_CYCLE[h % DESTROYED_CITY_BG_CYCLE.length];
+}
 
 export type UltimateKind =
   | 'exclusive'
@@ -138,7 +288,47 @@ export type UltimateKind =
   | 'solar_ring_slash'
   | 'azure_icicle_13'
   | 'phantom_trio_blink'
-  | 'obsidian_bull_dragon';
+  | 'obsidian_bull_dragon'
+  | 'blackhole_singularity'
+  | 'chrono_timestop'
+  | 'supernova_flare'
+  | 'leviathan_maelstrom'
+  | 'asura_hundred_arms'
+  | 'tectonic_cataclysm'
+  | 'mirror_dimension_shatter'
+  | 'cyber_orbital_barrage'
+  | 'valkyrie_tempest_dive'
+  | 'bloodmoon_crimson_rain'
+  | 'prism_refraction_burst'
+  | 'thunder_qilin_descent'
+  | 'sakura_blossom_storm'
+  | 'void_chains_execution'
+  | 'phoenix_rebirth_dive'
+  | 'shuriken_hurricane'
+  | 'absolute_zero_coffin'
+  | 'mach_golden_afterimage'
+  | 'necro_soul_harvest'
+  | 'cosmic_big_bang'
+  | 'tsukuyomi_crimson_eye'
+  | 'amaterasu_black_flames'
+  | 'noir_ink_eclipse'
+  | 'mirror_genjutsu_labyrinth'
+  | 'shadow_puppet_dominion'
+  | 'kaleido_mangekyo_vortex'
+  | 'silent_crow_dispersion'
+  | 'abyss_monochrome_void'
+  | 'nightmare_clock_illusion'
+  | 'eclipse_zero_fang'
+  | 'zolda_giga_cannon_mk2'
+  | 'dimension_rift_collapse'
+  | 'gaia_world_tree_wrath'
+  | 'colossal_titan_palm'
+  | 'colossal_meteor_stomp'
+  | 'dragon3d_crimson_bahamut'
+  | 'dragon3d_frost_sovereign'
+  | 'orbital_mecha_drop'
+  | 'volcanic_gaia_eruption'
+  | 'astral_portal_armada';
 
 export interface RiderAura {
   id: AuraId;
@@ -149,6 +339,7 @@ export interface RiderAura {
   primaryColor: string;
   secondaryColor: string;
   lightningColor: string;
+  auraStyle?: 'saiyan_flame' | 'dark_core_saiyan';
   atkMult: number;
   critBonus: number;
   defMult: number; // < 1 means take less damage
@@ -198,7 +389,10 @@ export type ArmorStyle =
   | 'cyber_mech'
   | 'angel_seraph'
   | 'pharaoh_sun'
-  | 'frost_lich';
+  | 'frost_lich'
+  | 'superior_four_horn'
+  | 'dragon_wings'
+  | 'angel_wings';
 
 export type WeaponStyle =
   | 'fist'
@@ -314,12 +508,29 @@ export interface ForgeRecipe {
   materials: Record<string, number>;
 }
 
+export type BladeAuraKind = 'slow_fire' | 'cursed_lightning' | 'both' | 'none';
+
+export interface SpriteSheetWeaponMeta {
+  src: string;
+  cols: number;
+  rows: number;
+  col: number;
+  row: number;
+  cellW: number;
+  cellH: number;
+  frames?: number;
+  angleOffset: number;
+  tint?: string;
+}
+
 export interface RiderWeapon {
   id: string;
   name: string;
   mode: 'fist' | 'hiragana' | 'katakana' | 'bait_dual' | 'dual' | 'thunder';
   weaponStyle?: WeaponStyle;
   bladeVariant?: BladeVariant;
+  bladeAura?: BladeAuraKind;
+  spriteSheet?: SpriteSheetWeaponMeta;
   hasEye?: boolean;
   eyeColor?: string;
   animated?: boolean;
@@ -367,7 +578,13 @@ export interface RiderShield {
     | 'vortex'
     | 'phoenix'
     | 'mech_core'
-    | 'skull_ward';
+    | 'skull_ward'
+    | 'round_orb'
+    | 'round_buckler'
+    | 'huge_fortress'
+    | 'huge_titan'
+    | 'hand_gauntlet'
+    | 'hand_claw';
 }
 
 export interface RiderPet {
@@ -440,13 +657,14 @@ export interface MonsterSpecies {
 }
 
 export interface BossStage {
-  id: number; // 1..135
+  id: number;
   tier: RpgTier;
-  islandId: number; // 1..27
-  islandIndexInTier: number; // 0..1 (Kana) or 0..4 (N5-N1)
-  levelInTier: number; // 1..10 (Kana) or 1..25 (N5-N1)
-  regionIndex: number; // 0..5
-  regionName: string; // island name
+  chapter?: 1 | 2 | 3;
+  islandId: number;
+  islandIndexInTier: number;
+  levelInTier: number;
+  regionIndex: number;
+  regionName: string;
   name: string;
   jpName: string;
   subtitle: string;
@@ -517,6 +735,7 @@ export interface RpgSaveData {
   equippedPetId: string;
   eyeSwordMode: 0 | 1 | 2;
   equippedAuraId: AuraId;
+  selectedBackgroundId?: ArenaBackgroundId;
   unlockedTrialDual: boolean;
   craftedWeapons: string[];
   weaponUpgrades: Record<string, number>;
@@ -542,6 +761,7 @@ export const DEFAULT_RPG_SAVE: RpgSaveData = {
   equippedPetId: 'pet-shiba',
   eyeSwordMode: 1,
   equippedAuraId: 'aura-yellow',
+  selectedBackgroundId: 'auto',
   unlockedTrialDual: false,
   craftedWeapons: [],
   weaponUpgrades: {},
@@ -1465,6 +1685,8 @@ export const RIDER_SKINS: RiderSkin[] = [
   ...EXTRA_ARMORS_50,
   ...EXTRA_ARMORS_PACK3,
   ...EXTRA_ARMORS_PACK4,
+  ...EXTRA_ARMORS_BRAND_30,
+  ...EXTRA_ARMORS_PACK7,
 ];
 
 // ---------------------------------------------------------------------------
@@ -2235,6 +2457,7 @@ export const RIDER_WEAPONS: RiderWeapon[] = [
   ...EXTRA_WEAPONS_100,
   ...EXTRA_WEAPONS_PACK3,
   ...EXTRA_WEAPONS_PACK4,
+  ...EXTRA_ITCH_SWORD_WEAPONS,
 ];
 
 export function getUpgradeCost(_weaponId: string, currentPlus: number): ForgeRecipe {
@@ -2619,6 +2842,7 @@ export const RIDER_SHIELDS: RiderShield[] = [
     shape: 'dragon',
   },
   ...EXTRA_SHIELDS_30,
+  ...EXTRA_SHIELDS_20,
 ];
 
 // ---------------------------------------------------------------------------
@@ -4393,6 +4617,8 @@ export const RIDER_SKILLS: RiderSkill[] = [
   },
   ...EXTRA_PORTAL_DRAGON_SKILLS_10,
   ...EXTRA_OVERRIDES_3,
+  ...EXTRA_OVERRIDES_20,
+  ...EXTRA_OVERRIDES_DARK_20,
 ];
 
 // ---------------------------------------------------------------------------
@@ -4579,6 +4805,7 @@ export const RIDER_AURAS: RiderAura[] = [
     requiredStageCleared: 0,
     unlockedByDefault: true,
   },
+  ...EXTRA_AURAS_20,
 ];
 
 // ---------------------------------------------------------------------------
@@ -4593,6 +4820,7 @@ export const RIDER_AURAS: RiderAura[] = [
 export interface IslandDef {
   id: number;
   tier: RpgTier;
+  chapter?: 1 | 2 | 3;
   indexInTier: number;
   name: string;
   jpName: string;
@@ -4625,8 +4853,33 @@ const TIER_PALETTES: Record<
   N1: { theme: 'castle', skyTop: '#18181B', skyBottom: '#581C87', groundTop: '#27272A', groundBottom: '#09090B', land: '#5B21B6', stroke: '#18181B', waves: 5 },
 };
 
-const RAW_ISLANDS: {
+const TIER_PALETTES_CH2: Record<
+  RpgTier,
+  { theme: BossStage['theme']; skyTop: string; skyBottom: string; groundTop: string; groundBottom: string; land: string; stroke: string; waves: number }
+> = {
+  KANA: TIER_PALETTES.KANA,
+  N5: { theme: 'torii', skyTop: '#0F766E', skyBottom: '#99F6E4', groundTop: '#15803D', groundBottom: '#14532D', land: '#10B981', stroke: '#064E3B', waves: 3 },
+  N4: { theme: 'shrine', skyTop: '#312E81', skyBottom: '#818CF8', groundTop: '#3F3F46', groundBottom: '#18181B', land: '#4F46E5', stroke: '#1E1B4B', waves: 3 },
+  N3: { theme: 'castle', skyTop: '#881337', skyBottom: '#FB7185', groundTop: '#44403C', groundBottom: '#1C1917', land: '#E11D48', stroke: '#4C0519', waves: 5 },
+  N2: { theme: 'foundry', skyTop: '#1E293B', skyBottom: '#0EA5E9', groundTop: '#334155', groundBottom: '#0F172A', land: '#0284C7', stroke: '#0C4A6E', waves: 5 },
+  N1: { theme: 'castle', skyTop: '#3B0764', skyBottom: '#C026D3', groundTop: '#18181B', groundBottom: '#09090B', land: '#9333EA', stroke: '#2E1065', waves: 5 },
+};
+
+const TIER_PALETTES_CH3: Record<
+  RpgTier,
+  { theme: BossStage['theme']; skyTop: string; skyBottom: string; groundTop: string; groundBottom: string; land: string; stroke: string; waves: number }
+> = {
+  KANA: TIER_PALETTES.KANA,
+  N5: { theme: 'shrine', skyTop: '#B45309', skyBottom: '#FDE68A', groundTop: '#3F6212', groundBottom: '#1A2E05', land: '#CA8A04', stroke: '#713F12', waves: 3 },
+  N4: { theme: 'torii', skyTop: '#065F46', skyBottom: '#6EE7B7', groundTop: '#374151', groundBottom: '#111827', land: '#0D9488', stroke: '#042F2E', waves: 3 },
+  N3: { theme: 'foundry', skyTop: '#4C1D95', skyBottom: '#A78BFA', groundTop: '#292524', groundBottom: '#09090B', land: '#7C3AED', stroke: '#2E1065', waves: 5 },
+  N2: { theme: 'shrine', skyTop: '#7C2D12', skyBottom: '#FBBF24', groundTop: '#451A03', groundBottom: '#1C1917', land: '#D97706', stroke: '#451A03', waves: 5 },
+  N1: { theme: 'castle', skyTop: '#09090B', skyBottom: '#DC2626', groundTop: '#18181B', groundBottom: '#000000', land: '#B91C1C', stroke: '#450A0A', waves: 5 },
+};
+
+interface RawIslandSeed {
   tier: RpgTier;
+  chapter?: 1 | 2 | 3;
   name: string;
   jp: string;
   promptMode: PromptMode;
@@ -4636,7 +4889,9 @@ const RAW_ISLANDS: {
   bossKind: MonsterSpriteKind;
   weak: RiderElement;
   drop: string;
-}[] = [
+}
+
+const RAW_ISLANDS: RawIslandSeed[] = [
   // KANA: 2 Isolated Islands (10 levels total)
   { tier: 'KANA', name: 'Hiragana Isle', jp: 'ひらがな島', promptMode: 'hiragana', bossName: 'King A-Slime', bossJp: 'あスライム王', bossRomaji: 'a suraimu-ou', bossKind: 'jelly', weak: 'fire', drop: 'charm-vowel' },
   { tier: 'KANA', name: 'Katakana Isle', jp: 'カタカナ島', promptMode: 'katakana', bossName: 'Glitch Bot Shi', bossJp: 'ロボ・シ', bossRomaji: 'robo shi', bossKind: 'bot', weak: 'water', drop: 'tag-katakana' },
@@ -4685,12 +4940,105 @@ const RAW_ISLANDS: {
   { tier: 'N1', name: 'Emperor Horizon', jp: '覇王の地平 N1', promptMode: 'jukugo', bossName: 'Null Sovereign', bossJp: '虚空覇王', bossRomaji: 'kokuu haou', bossKind: 'dragon', weak: 'lightning', drop: 'gem-moon' },
 ];
 
+// Chapter II & Chapter III Islands across EVERY JLPT Tier N5–N1 (20+ Brand-New Boss Variants & New Monsters!)
+const RAW_ISLANDS_CHAPTERS_2_3: RawIslandSeed[] = [
+  // ---------- CHAPTER II ----------
+  // N5 Ch.II (5 Islands, 25 Levels)
+  { tier: 'N5', chapter: 2, name: 'Cobweb Canopy', jp: '蜘蛛の樹海', promptMode: 'kanji', bossName: 'Arachne Matriarch', bossJp: '大蜘蛛女王', bossRomaji: 'oogumo joou', bossKind: 'boss_arachne', weak: 'fire', drop: 'fang-goblin' },
+  { tier: 'N5', chapter: 2, name: 'Boggy Lantern', jp: '幽霊沼', promptMode: 'kanji', bossName: 'Yurei Empress', bossJp: '白衣幽霊姫', bossRomaji: 'hakui yuurei-hime', bossKind: 'boss_yurei_empress', weak: 'fire', drop: 'petal-sakura' },
+  { tier: 'N5', chapter: 2, name: 'Azure Goo Marsh', jp: '碧粘液湿原', promptMode: 'kanji', bossName: 'Slime Colossus', bossJp: '泡粘巨神', bossRomaji: 'awanen kyojin', bossKind: 'boss_slime_colossus', weak: 'lightning', drop: 'gel-slime' },
+  { tier: 'N5', chapter: 2, name: 'Twilight Reedbed', jp: '蜻蛉の葦原', promptMode: 'kanji', bossName: 'Yanma Emperor', bossJp: '大鬼蜻蜓帝', bossRomaji: 'oniyanma-tei', bossKind: 'boss_dragonfly_lord', weak: 'wind', drop: 'scale-dino' },
+  { tier: 'N5', chapter: 2, name: 'Tengu Crest II', jp: '熟語大天狗 N5', promptMode: 'jukugo', bossName: 'Daitengu Sensei', bossJp: '大天狗導師', bossRomaji: 'daitengu doushi', bossKind: 'boss_daitengu', weak: 'lightning', drop: 'scroll-n5' },
+
+  // N4 Ch.II (7 Islands, 35 Levels)
+  { tier: 'N4', chapter: 2, name: 'Buzzing Trench', jp: '大蠅の渓谷', promptMode: 'kanji', bossName: 'Beelzebub Swarm', bossJp: '蒼蠅魔王', bossRomaji: 'souyou maou', bossKind: 'boss_beelzebub', weak: 'fire', drop: 'shard-spark' },
+  { tier: 'N4', chapter: 2, name: 'Moonmoth Hollow', jp: '月蛾の洞穴', promptMode: 'kanji', bossName: 'Moth Seraph', bossJp: '聖光蛾王', bossRomaji: 'seikou ga-ou', bossKind: 'boss_moth_seraph', weak: 'fire', drop: 'gem-sapphire' },
+  { tier: 'N4', chapter: 2, name: 'Bone Dry Harbor', jp: '骸骨埠頭', promptMode: 'kanji', bossName: 'Bone Shogun', bossJp: '骸骨大将軍', bossRomaji: 'gaikotsu taishougun', bossKind: 'boss_bone_shogun', weak: 'fire', drop: 'ore-mithril' },
+  { tier: 'N4', chapter: 2, name: 'Golden Scarab Sand', jp: '黄金甲虫砂漠', promptMode: 'kanji', bossName: 'Scarab Emperor', bossJp: '黄金甲虫帝', bossRomaji: 'ougon kouchuu-tei', bossKind: 'boss_scarab_emperor', weak: 'water', drop: 'shell-crab' },
+  { tier: 'N4', chapter: 2, name: 'Jukugo Citadel II', jp: '熟語城砦 N4', promptMode: 'jukugo', bossName: 'Mech Titan', bossJp: '重装機甲神', bossRomaji: 'juusou kikoushin', bossKind: 'boss_mech_titan', weak: 'lightning', drop: 'scroll-n4' },
+  { tier: 'N4', chapter: 2, name: 'Spectral Cemetery', jp: '妖霊墓地', promptMode: 'kanji', bossName: 'Ghost Phantom', bossJp: '冥府大亡霊', bossRomaji: 'meifu daibourei', bossKind: 'boss_ghost_phantom', weak: 'fire', drop: 'gem-sapphire' },
+  { tier: 'N4', chapter: 2, name: 'Kitsune Pagoda II', jp: '九尾熟語塔 N4', promptMode: 'jukugo', bossName: 'Kitsune Empress', bossJp: '九尾狐女帝', bossRomaji: 'kyuubi jotei', bossKind: 'boss_kitsune_empress', weak: 'water', drop: 'scroll-n4' },
+
+  // N3 Ch.II (7 Islands, 35 Levels)
+  { tier: 'N3', chapter: 2, name: 'Oni Blood Bastion', jp: '鬼神血砦', promptMode: 'kanji', bossName: 'Oni Warlord', bossJp: '紅蓮大鬼王', bossRomaji: 'guren daiki-ou', bossKind: 'boss_oni_warlord', weak: 'water', drop: 'horn-oni' },
+  { tier: 'N3', chapter: 2, name: 'Three-Head Marsh', jp: '九頭竜湿地', promptMode: 'kanji', bossName: 'Venom Hydra', bossJp: '三頭毒竜', bossRomaji: 'santou dokuryuu', bossKind: 'boss_hydra', weak: 'fire', drop: 'gem-ruby' },
+  { tier: 'N3', chapter: 2, name: 'Thunder Shrine II', jp: '雷神の祠', promptMode: 'kanji', bossName: 'Raijin Thunder', bossJp: '雷神太鼓王', bossRomaji: 'raijin taiko-ou', bossKind: 'boss_thunder_raijin', weak: 'wood', drop: 'fan-iron' },
+  { tier: 'N3', chapter: 2, name: 'Cursed Lich Crypt', jp: '死霊王の墓所', promptMode: 'kanji', bossName: 'Frost Lich King', bossJp: '死霊大魔帝', bossRomaji: 'shiryou daimatei', bossKind: 'boss_lich_king', weak: 'fire', drop: 'mask-fox' },
+  { tier: 'N3', chapter: 2, name: 'Jukugo Abyss II', jp: '熟語深淵 N3', promptMode: 'jukugo', bossName: 'Void Emperor', bossJp: '虚空暗黒帝', bossRomaji: 'kokuu ankokutei', bossKind: 'boss_void_emperor', weak: 'lightning', drop: 'scroll-n3' },
+  { tier: 'N3', chapter: 2, name: 'Seraph Ruin', jp: '堕天聖域', promptMode: 'kanji', bossName: 'Seraph Warden', bossJp: '六翼熾天使', bossRomaji: 'rokuyoku shitenshi', bossKind: 'boss_seraph_warden', weak: 'fire', drop: 'gem-ruby' },
+  { tier: 'N3', chapter: 2, name: 'Widow Web Caldera', jp: '毒蜘蛛火口', promptMode: 'jukugo', bossName: 'Widow Arachne', bossJp: '黒寡婦女王', bossRomaji: 'kurogoke joou', bossKind: 'boss_arachne', weak: 'fire', drop: 'scroll-n3' },
+
+  // N2 Ch.II (7 Islands, 35 Levels)
+  { tier: 'N2', chapter: 2, name: 'Plague Fly Mire', jp: '瘴気蠅沼', promptMode: 'kanji', bossName: 'Blight Beelzebub', bossJp: '瘴気蠅魔帝', bossRomaji: 'shouki youmatei', bossKind: 'boss_beelzebub', weak: 'fire', drop: 'plume-tengu' },
+  { tier: 'N2', chapter: 2, name: 'Prism Dragonfly Ridge', jp: '虹蜻蛉尾根', promptMode: 'kanji', bossName: 'Azure Dragonfly', bossJp: '蒼穹蜻蛉王', bossRomaji: 'soukyuu tonbo-ou', bossKind: 'boss_dragonfly_lord', weak: 'lightning', drop: 'jade-magatama' },
+  { tier: 'N2', chapter: 2, name: 'White Kimono Bridge', jp: '幽霊白橋', promptMode: 'kanji', bossName: 'Yurei Shogunate', bossJp: '怨霊女皇', bossRomaji: 'onryou jokou', bossKind: 'boss_yurei_empress', weak: 'lightning', drop: 'pearl-tide' },
+  { tier: 'N2', chapter: 2, name: 'Rotting Ossuary', jp: '白骨霊廟', promptMode: 'kanji', bossName: 'Samurai Lich', bossJp: '骨武者大王', bossRomaji: 'honemusha daiou', bossKind: 'boss_bone_shogun', weak: 'fire', drop: 'orb-tempest' },
+  { tier: 'N2', chapter: 2, name: 'Jukugo Gel Spire', jp: '熟語粘塔 N2', promptMode: 'jukugo', bossName: 'Bubbled Colossus', bossJp: '泡スライム神', bossRomaji: 'awa suraimu-shin', bossKind: 'boss_slime_colossus', weak: 'lightning', drop: 'scroll-n2' },
+  { tier: 'N2', chapter: 2, name: 'Kurama Tengu Peak', jp: '鞍馬天狗峰', promptMode: 'kanji', bossName: 'Kurama Daitengu', bossJp: '鞍馬大天狗', bossRomaji: 'kurama daitengu', bossKind: 'boss_daitengu', weak: 'lightning', drop: 'plume-tengu' },
+  { tier: 'N2', chapter: 2, name: 'Lunar Moth Terrace', jp: '熟語月蛾壇 N2', promptMode: 'jukugo', bossName: 'Eclipse Moth', bossJp: '月蝕鱗粉王', bossRomaji: 'gesshoku rinpun-ou', bossKind: 'boss_moth_seraph', weak: 'fire', drop: 'pearl-tide' },
+
+  // N1 Ch.II (7 Islands, 35 Levels)
+  { tier: 'N1', chapter: 2, name: 'Raijin Sky Citadel', jp: '雷帝天空城', promptMode: 'kanji', bossName: 'Supreme Raijin', bossJp: '天界大雷神', bossRomaji: 'tenkai dairaizin', bossKind: 'boss_thunder_raijin', weak: 'wood', drop: 'core-obsidian' },
+  { tier: 'N1', chapter: 2, name: 'Kyuubi Crimson Hall', jp: '九尾紅殿', promptMode: 'kanji', bossName: 'Nine-Tail Sovereign', bossJp: '妖狐神皇', bossRomaji: 'youko shinkou', bossKind: 'boss_kitsune_empress', weak: 'water', drop: 'gem-moon' },
+  { tier: 'N1', chapter: 2, name: 'Tri-Hydra Rift', jp: '冥界三頭裂', promptMode: 'kanji', bossName: 'Abyss Hydra', bossJp: '深淵九頭竜', bossRomaji: 'shinen kuzuryuu', bossKind: 'boss_hydra', weak: 'lightning', drop: 'crown-eclipse' },
+  { tier: 'N1', chapter: 2, name: 'Omega Steel Gate', jp: '超機神門', promptMode: 'kanji', bossName: 'Aegis Mech Titan', bossJp: '超機甲皇帝', bossRomaji: 'chou kikou koutei', bossKind: 'boss_mech_titan', weak: 'lightning', drop: 'gem-star' },
+  { tier: 'N1', chapter: 2, name: 'Jukugo Throne II', jp: '熟語玉座 N1', promptMode: 'jukugo', bossName: 'Grand Lich Emperor', bossJp: '不死大魔王', bossRomaji: 'fushi daimaou', bossKind: 'boss_lich_king', weak: 'fire', drop: 'seal-shogun' },
+  { tier: 'N1', chapter: 2, name: 'Imperial Scarab Vault', jp: '聖甲虫宝庫', promptMode: 'kanji', bossName: 'Pharaoh Scarab', bossJp: '太陽甲虫王', bossRomaji: 'taiyou kouchuu-ou', bossKind: 'boss_scarab_emperor', weak: 'water', drop: 'core-obsidian' },
+  { tier: 'N1', chapter: 2, name: 'Astral Seraph Apex', jp: '熾天使頂 N1', promptMode: 'jukugo', bossName: 'True Seraph Warden', bossJp: '天輪熾天使', bossRomaji: 'tenrin shitenshi', bossKind: 'boss_seraph_warden', weak: 'lightning', drop: 'gem-moon' },
+
+  // ---------- CHAPTER III ----------
+  // N5 Ch.III (5 Islands, 25 Levels)
+  { tier: 'N5', chapter: 3, name: 'Amber Hornet Glade', jp: '黄金昆虫森', promptMode: 'kanji', bossName: 'Jewel Scarab', bossJp: '琥珀甲虫', bossRomaji: 'kohaku kouchuu', bossKind: 'boss_scarab_emperor', weak: 'fire', drop: 'fang-goblin' },
+  { tier: 'N5', chapter: 3, name: 'Lantern Yurei Well', jp: '古井戸の霊', promptMode: 'kanji', bossName: 'Well Ghost Spirit', bossJp: '古井戸怨霊', bossRomaji: 'furuido onryou', bossKind: 'boss_ghost_phantom', weak: 'fire', drop: 'petal-sakura' },
+  { tier: 'N5', chapter: 3, name: 'Skeleton Bamboo', jp: '竹林骸骨砦', promptMode: 'kanji', bossName: 'Rattle Skeleton', bossJp: '竹骸骨将', bossRomaji: 'take gaikotsu', bossKind: 'boss_bone_shogun', weak: 'wind', drop: 'scale-dino' },
+  { tier: 'N5', chapter: 3, name: 'Green Bubble Pond', jp: '翠泡スライム池', promptMode: 'kanji', bossName: 'Emerald Gel Lord', bossJp: '翠泡粘帝', bossRomaji: 'suiho nentei', bossKind: 'boss_slime_colossus', weak: 'fire', drop: 'gel-slime' },
+  { tier: 'N5', chapter: 3, name: 'Jukugo Peak III', jp: '熟語頂上 N5', promptMode: 'jukugo', bossName: 'Ruby Oni Chief', bossJp: '紅鬼大将', bossRomaji: 'akaoni taishou', bossKind: 'boss_oni_warlord', weak: 'water', drop: 'scroll-n5' },
+
+  // N4 Ch.III (7 Islands, 35 Levels)
+  { tier: 'N4', chapter: 3, name: 'Silk Cocoon Cave', jp: '白繭の洞窟', promptMode: 'kanji', bossName: 'Silk Arachne', bossJp: '銀糸大蜘蛛', bossRomaji: 'ginshi oogumo', bossKind: 'boss_arachne', weak: 'fire', drop: 'shell-crab' },
+  { tier: 'N4', chapter: 3, name: 'Neon Fly Factory', jp: '電蠅工場', promptMode: 'kanji', bossName: 'Cyber Fly King', bossJp: '機甲大蠅王', bossRomaji: 'kikou oobae-ou', bossKind: 'boss_beelzebub', weak: 'lightning', drop: 'shard-spark' },
+  { tier: 'N4', chapter: 3, name: 'Gale Dragonfly Bay', jp: '烈風蜻蛉湾', promptMode: 'kanji', bossName: 'Crimson Dragonfly', bossJp: '紅蓮蜻蛉王', bossRomaji: 'guren tonbo-ou', bossKind: 'boss_dragonfly_lord', weak: 'lightning', drop: 'ore-mithril' },
+  { tier: 'N4', chapter: 3, name: 'Obon Yurei Harbor', jp: 'お盆幽霊港', promptMode: 'kanji', bossName: 'Obon Yurei Queen', bossJp: 'お盆白幽霊', bossRomaji: 'obon shiro-yuurei', bossKind: 'boss_yurei_empress', weak: 'fire', drop: 'gem-sapphire' },
+  { tier: 'N4', chapter: 3, name: 'Jukugo Foundry III', jp: '熟語鉄壁 N4', promptMode: 'jukugo', bossName: 'Giga Mech Titan', bossJp: '鋼鉄巨神兵', bossRomaji: 'koutetsu kyojinhei', bossKind: 'boss_mech_titan', weak: 'water', drop: 'scroll-n4' },
+  { tier: 'N4', chapter: 3, name: 'Pollen Moth Grove', jp: '光鱗蛾の森', promptMode: 'kanji', bossName: 'Gilded Moth', bossJp: '黄金毒蛾帝', bossRomaji: 'ougon dokuga-tei', bossKind: 'boss_moth_seraph', weak: 'wind', drop: 'shell-crab' },
+  { tier: 'N4', chapter: 3, name: 'Thunder Drum Reef', jp: '雷鼓の岩礁', promptMode: 'jukugo', bossName: 'Storm Raijin', bossJp: '嵐雷太鼓神', bossRomaji: 'aranrai taikoshin', bossKind: 'boss_thunder_raijin', weak: 'wood', drop: 'scroll-n4' },
+
+  // N3 Ch.III (7 Islands, 35 Levels)
+  { tier: 'N3', chapter: 3, name: 'Shrine of Bones', jp: '髑髏の神社', promptMode: 'kanji', bossName: 'Necro Bone Shogun', bossJp: '冥界骸骨王', bossRomaji: 'meikai gaikotsu-ou', bossKind: 'boss_bone_shogun', weak: 'fire', drop: 'horn-oni' },
+  { tier: 'N3', chapter: 3, name: 'Nine-Tail Torii', jp: '妖狐千本鳥居', promptMode: 'kanji', bossName: 'Solar Kitsune', bossJp: '陽炎九尾姫', bossRomaji: 'kagerou kyuubihime', bossKind: 'boss_kitsune_empress', weak: 'water', drop: 'gem-ruby' },
+  { tier: 'N3', chapter: 3, name: 'Cursed Lich Furnace', jp: '氷炎死霊炉', promptMode: 'kanji', bossName: 'Magma Lich King', bossJp: '煉獄死霊王', bossRomaji: 'rengoku shiryou-ou', bossKind: 'boss_lich_king', weak: 'river', drop: 'fan-iron' },
+  { tier: 'N3', chapter: 3, name: 'Tengu Red Canyon', jp: '赤天狗峡谷', promptMode: 'kanji', bossName: 'Sky Daitengu', bossJp: '空王大天狗', bossRomaji: 'kuuou daitengu', bossKind: 'boss_daitengu', weak: 'lightning', drop: 'mask-fox' },
+  { tier: 'N3', chapter: 3, name: 'Jukugo Hydra Nest', jp: '熟語竜巣 N3', promptMode: 'jukugo', bossName: 'Magma Hydra', bossJp: '灼熱三頭竜', bossRomaji: 'shakunetsu santouryuu', bossKind: 'boss_hydra', weak: 'water', drop: 'scroll-n3' },
+  { tier: 'N3', chapter: 3, name: 'Violet Goo Trench', jp: '紫泡粘液渓谷', promptMode: 'kanji', bossName: 'Violet Bubble King', bossJp: '紫泡粘液帝', bossRomaji: 'shihou nentai', bossKind: 'boss_slime_colossus', weak: 'lightning', drop: 'gem-ruby' },
+  { tier: 'N3', chapter: 3, name: 'Shattered Rider Gate', jp: '熟語異形門 N3', promptMode: 'jukugo', bossName: 'Phantom Oni', bossJp: '修羅大鬼王', bossRomaji: 'shura daiki-ou', bossKind: 'boss_oni_warlord', weak: 'river', drop: 'scroll-n3' },
+
+  // N2 Ch.III (7 Islands, 35 Levels)
+  { tier: 'N2', chapter: 3, name: 'Void Crown Bridge', jp: '虚無王の大橋', promptMode: 'kanji', bossName: 'Null Void Emperor', bossJp: '虚無大皇帝', bossRomaji: 'kyomu daikoutei', bossKind: 'boss_void_emperor', weak: 'lightning', drop: 'plume-tengu' },
+  { tier: 'N2', chapter: 3, name: 'Ghost Lantern Mist', jp: '鬼火霧の里', promptMode: 'kanji', bossName: 'Specter Ghost King', bossJp: '鬼火大亡霊', bossRomaji: 'onibi daibourei', bossKind: 'boss_ghost_phantom', weak: 'fire', drop: 'jade-magatama' },
+  { tier: 'N2', chapter: 3, name: 'Halo Seraph Garden', jp: '熾天使聖園', promptMode: 'kanji', bossName: 'Emerald Seraph', bossJp: '翠光熾天使', bossRomaji: 'suikou shitenshi', bossKind: 'boss_seraph_warden', weak: 'fire', drop: 'pearl-tide' },
+  { tier: 'N2', chapter: 3, name: 'Kitsune Shrine Moon', jp: '満月九尾社', promptMode: 'kanji', bossName: 'Moon Kitsune', bossJp: '満月九尾女帝', bossRomaji: 'mangetsu kyuubi', bossKind: 'boss_kitsune_empress', weak: 'lightning', drop: 'orb-tempest' },
+  { tier: 'N2', chapter: 3, name: 'Jukugo Arachnid', jp: '熟語蜘蛛塔 N2', promptMode: 'jukugo', bossName: 'Crimson Arachne', bossJp: '紅蓮蜘蛛女王', bossRomaji: 'guren kumo-joou', bossKind: 'boss_arachne', weak: 'water', drop: 'scroll-n2' },
+  { tier: 'N2', chapter: 3, name: 'Chrono Mech Spire', jp: '機甲尖塔', promptMode: 'kanji', bossName: 'Vortex Mech Titan', bossJp: '蒼穹機甲神', bossRomaji: 'soukyuu kikoushin', bossKind: 'boss_mech_titan', weak: 'lightning', drop: 'plume-tengu' },
+  { tier: 'N2', chapter: 3, name: 'Dragonfly Tempest', jp: '熟語暴風蜻蛉 N2', promptMode: 'jukugo', bossName: 'Gale Dragonfly Lord', bossJp: '烈風蜻蛉皇', bossRomaji: 'reppuu tonbo-kou', bossKind: 'boss_dragonfly_lord', weak: 'wood', drop: 'pearl-tide' },
+
+  // N1 Ch.III (7 Islands, 35 Levels)
+  { tier: 'N1', chapter: 3, name: 'Endless Abyss Moat', jp: '無間深淵堀', promptMode: 'kanji', bossName: 'Abyssal Void Emperor', bossJp: '無限虚無皇', bossRomaji: 'mugen kyomukou', bossKind: 'boss_void_emperor', weak: 'lightning', drop: 'core-obsidian' },
+  { tier: 'N1', chapter: 3, name: 'Yurei Palace Ruins', jp: '怨霊宮殿跡', promptMode: 'kanji', bossName: 'Empress of Shadows', bossJp: '冥皇白幽霊', bossRomaji: 'meikou shiro-yuurei', bossKind: 'boss_yurei_empress', weak: 'fire', drop: 'gem-moon' },
+  { tier: 'N1', chapter: 3, name: 'Blood Oni Citadel', jp: '修羅鬼神城', promptMode: 'kanji', bossName: 'Apocalypse Oni', bossJp: '終焉大鬼神', bossRomaji: 'shuuen daikijin', bossKind: 'boss_oni_warlord', weak: 'river', drop: 'crown-eclipse' },
+  { tier: 'N1', chapter: 3, name: 'Daitengu Star Peak', jp: '星辰天狗岳', promptMode: 'kanji', bossName: 'Astral Daitengu', bossJp: '星辰大天狗', bossRomaji: 'seishin daitengu', bossKind: 'boss_daitengu', weak: 'lightning', drop: 'gem-star' },
+  { tier: 'N1', chapter: 3, name: 'Jukugo Finale Gate', jp: '熟語終焉門 N1', promptMode: 'jukugo', bossName: 'Eternal Lich Sovereign', bossJp: '永劫死霊帝', bossRomaji: 'eigou shiryou-tei', bossKind: 'boss_lich_king', weak: 'fire', drop: 'seal-shogun' },
+  { tier: 'N1', chapter: 3, name: 'Sovereign Moth Sanctum', jp: '神光蛾聖堂', promptMode: 'kanji', bossName: 'Celestial Moth Seraph', bossJp: '神光聖蛾王', bossRomaji: 'shinkou seiga-ou', bossKind: 'boss_moth_seraph', weak: 'fire', drop: 'core-obsidian' },
+  { tier: 'N1', chapter: 3, name: 'Genesis Dragon Crown', jp: '創世覇竜頂 N1', promptMode: 'jukugo', bossName: 'Genesis Hydra Overlord', bossJp: '創世九頭覇竜', bossRomaji: 'sousei kuzuharyuu', bossKind: 'boss_hydra', weak: 'lightning', drop: 'gem-moon' },
+];
+
+const ALL_RAW_ISLANDS: RawIslandSeed[] = [...RAW_ISLANDS, ...RAW_ISLANDS_CHAPTERS_2_3];
+
 export const ISLANDS: IslandDef[] = [];
 export const BOSS_STAGES: BossStage[] = [];
 const GENERATED_BOSSES: MonsterSpecies[] = [];
 const GENERATED_MOBS: MonsterSpecies[] = [];
 
-const MOB_ARCHETYPES: { kind: MonsterSpriteKind; en: string; jp: string; rom: string; weak: RiderElement }[] = [
+const MOB_ARCHETYPES: { kind: MonsterSpriteKind; en: string; jp: string; rom: string; weak: RiderElement; pri?: string; sec?: string; acc?: string }[] = [
   { kind: 'jelly', en: 'Slime', jp: 'ゼリー', rom: 'zerii', weak: 'fire' },
   { kind: 'goblin', en: 'Goblin', jp: 'ゴブリン', rom: 'goburin', weak: 'fire' },
   { kind: 'dino', en: 'Dino', jp: 'リュウ', rom: 'ryuu', weak: 'river' },
@@ -4703,25 +5051,40 @@ const MOB_ARCHETYPES: { kind: MonsterSpriteKind; en: string; jp: string; rom: st
   { kind: 'ghost', en: 'Wisp', jp: 'オバケ', rom: 'obake', weak: 'fire' },
   { kind: 'golem', en: 'Golem', jp: 'ゴーレム', rom: 'gooremu', weak: 'river' },
   { kind: 'dragon', en: 'Wyrm', jp: 'ワイバーン', rom: 'waibaan', weak: 'lightning' },
-  { kind: 'humanoid_slime', en: 'Ooze Knight', jp: '粘人', rom: 'nenjin', weak: 'fire' },
+  { kind: 'humanoid_slime', en: 'Azure Bubble Slime', jp: '蒼泡粘人', rom: 'aohou nenjin', weak: 'fire', pri: '#38BDF8', sec: '#0284C7', acc: '#E0F2FE' },
   { kind: 'humanoid_ghost', en: 'Wraith', jp: '幽人', rom: 'yuujin', weak: 'fire' },
   { kind: 'humanoid_elemental', en: 'Elem Avatar', jp: '精霊人', rom: 'seireijin', weak: 'river' },
   { kind: 'another_rider', en: 'Another Rider', jp: '異形ライダー', rom: 'igyou raidaa', weak: 'lightning' },
+  { kind: 'spider', en: 'Venom Spider', jp: '大蜘蛛', rom: 'oogumo', weak: 'fire', pri: '#312E81', sec: '#1E1B4B', acc: '#F43F5E' },
+  { kind: 'big_fly', en: 'Giant Fly', jp: '大蠅', rom: 'oobae', weak: 'wind', pri: '#475569', sec: '#1E293B', acc: '#EF4444' },
+  { kind: 'dragonfly', en: 'Sky Dragonfly', jp: '大蜻蛉', rom: 'ootonbo', weak: 'lightning', pri: '#0EA5E9', sec: '#0369A1', acc: '#FEF08A' },
+  { kind: 'moth', en: 'Lunar Moth', jp: '月蛾', rom: 'tsukiga', weak: 'fire', pri: '#C084FC', sec: '#6B21A8', acc: '#FDE047' },
+  { kind: 'jp_yurei', en: 'Yurei Spirit', jp: '白衣幽霊', rom: 'yuurei', weak: 'fire', pri: '#F8FAFC', sec: '#CBD5E1', acc: '#38BDF8' },
+  { kind: 'skeleton', en: 'Bone Warrior', jp: '骸骨剣士', rom: 'gaikotsu', weak: 'fire', pri: '#F1F5F9', sec: '#94A3B8', acc: '#EF4444' },
+  { kind: 'humanoid_slime', en: 'Jade Bubble Slime', jp: '翠泡粘人', rom: 'suihou nenjin', weak: 'fire', pri: '#4ADE80', sec: '#15803D', acc: '#DCFCE7' },
+  { kind: 'humanoid_slime', en: 'Violet Bubble Slime', jp: '紫泡粘人', rom: 'shihou nenjin', weak: 'lightning', pri: '#C084FC', sec: '#6B21A8', acc: '#F5D0FE' },
+  { kind: 'tengu', en: 'Karasu Tengu', jp: '烏天狗', rom: 'karasu tengu', weak: 'lightning', pri: '#DC2626', sec: '#18181B', acc: '#FACC15' },
 ];
 
-const TIER_IDX_COUNTER: Record<RpgTier, number> = { KANA: 0, N5: 0, N4: 0, N3: 0, N2: 0, N1: 0 };
-const TIER_LV_COUNTER: Record<RpgTier, number> = { KANA: 0, N5: 0, N4: 0, N3: 0, N2: 0, N1: 0 };
+const TIER_IDX_COUNTER: Record<string, number> = {};
+const TIER_LV_COUNTER: Record<string, number> = {};
 let stageIdCounter = 1;
 
-RAW_ISLANDS.forEach((raw, idx) => {
+ALL_RAW_ISLANDS.forEach((raw, idx) => {
   const islandId = idx + 1;
-  const tp = TIER_PALETTES[raw.tier];
-  const indexInTier = TIER_IDX_COUNTER[raw.tier]++;
+  const chapter: 1 | 2 | 3 = raw.chapter || 1;
+  const paletteSet =
+    chapter === 2 ? TIER_PALETTES_CH2 : chapter === 3 ? TIER_PALETTES_CH3 : TIER_PALETTES;
+  const tp = paletteSet[raw.tier];
+  const tierKey = `${raw.tier}_c${chapter}`;
+  const indexInTier = TIER_IDX_COUNTER[tierKey] || 0;
+  TIER_IDX_COUNTER[tierKey] = indexInTier + 1;
   const regionIndex = TIER_ORDER.indexOf(raw.tier);
 
   ISLANDS.push({
     id: islandId,
     tier: raw.tier,
+    chapter,
     indexInTier,
     name: raw.name,
     jpName: raw.jp,
@@ -4742,22 +5105,27 @@ RAW_ISLANDS.forEach((raw, idx) => {
     dropId: raw.drop,
   });
 
-  // 4 distinct normal monsters per island (108 normal species!) with 4+ Dragon archetypes!
+  // 4 distinct normal monsters per island!
   const DRAGON_VARIANTS: DragonVariant[] = ['cosmic', 'cute', 'castle', 'horned', 'wyvern', 'frost'];
   const HORN_STYLES: HornStyle[] = ['twin_curved', 'crown_tall', 'stubby', 'spiked'];
   const DRAGON_PALETTES: { pri: string; sec: string; acc: string }[] = [
-    { pri: '#6D28D9', sec: '#312E81', acc: '#FDE047' }, // Cosmic Purple-Gold
-    { pri: '#EA580C', sec: '#7C2D12', acc: '#FED7AA' }, // Cute Ember Orange
-    { pri: '#65A30D', sec: '#9D174D', acc: '#F59E0B' }, // Castle Green / Rose-wing
-    { pri: '#DC2626', sec: '#7F1D1D', acc: '#FACC15' }, // Crimson Horned Fire
-    { pri: '#0D9488', sec: '#581C87', acc: '#FDE68A' }, // Teal-Purple Wyvern
-    { pri: '#3B82F6', sec: '#9A3412', acc: '#FDBA74' }, // Frost Sunset-wing
+    { pri: '#6D28D9', sec: '#312E81', acc: '#FDE047' },
+    { pri: '#EA580C', sec: '#7C2D12', acc: '#FED7AA' },
+    { pri: '#65A30D', sec: '#9D174D', acc: '#F59E0B' },
+    { pri: '#DC2626', sec: '#7F1D1D', acc: '#FACC15' },
+    { pri: '#0D9488', sec: '#581C87', acc: '#FDE68A' },
+    { pri: '#3B82F6', sec: '#9A3412', acc: '#FDBA74' },
   ];
+  const NEW_ARCH_INDICES = [16, 17, 18, 19, 20, 21, 12, 22, 23, 24, 9, 11];
 
   for (let s = 0; s < 4; s++) {
-    // Guarantee dragons appear richly across every tier (especially slot 3)!
-    const baseArch = MOB_ARCHETYPES[(islandId * 2 + s * 3) % MOB_ARCHETYPES.length];
-    const arch = s === 3 && islandId % 2 === 0 ? MOB_ARCHETYPES[11] : baseArch;
+    // Chapter II & III showcase the new spiders, flies, dragonflies, moths, yurei, skeletons, colored bubble slimes & tengu!
+    const arch =
+      chapter >= 2
+        ? MOB_ARCHETYPES[NEW_ARCH_INDICES[(islandId * 3 + s) % NEW_ARCH_INDICES.length]]
+        : s === 3 && islandId % 2 === 0
+        ? MOB_ARCHETYPES[11]
+        : MOB_ARCHETYPES[(islandId * 2 + s * 3) % 16];
     const isDragon = arch.kind === 'dragon';
     const dIdx = (islandId + s) % DRAGON_VARIANTS.length;
     const dPal = DRAGON_PALETTES[dIdx];
@@ -4775,12 +5143,12 @@ RAW_ISLANDS.forEach((raw, idx) => {
       islandId,
       areaId: stageIdCounter,
       regionIndex,
-      hpBase: Math.round(28 + islandId * 9 + s * 5),
-      atkBase: Math.round(5 + islandId * 1.45),
+      hpBase: Math.round(28 + (regionIndex * 7 + indexInTier + chapter * 3) * 9 + s * 5),
+      atkBase: Math.round(5 + (regionIndex * 6 + indexInTier + chapter * 2) * 1.45),
       weakness: arch.weak,
-      primaryColor: isDragon ? dPal.pri : s % 2 === 0 ? tp.land : tp.skyTop,
-      secondaryColor: isDragon ? dPal.sec : tp.stroke,
-      accentColor: isDragon ? dPal.acc : '#FFD21E',
+      primaryColor: isDragon ? dPal.pri : arch.pri || (s % 2 === 0 ? tp.land : tp.skyTop),
+      secondaryColor: isDragon ? dPal.sec : arch.sec || tp.stroke,
+      accentColor: isDragon ? dPal.acc : arch.acc || '#FFD21E',
       badgeChar: raw.jp[0],
       ...(isDragon
         ? {
@@ -4788,18 +5156,20 @@ RAW_ISLANDS.forEach((raw, idx) => {
             hornStyle: HORN_STYLES[(islandId + s) % HORN_STYLES.length],
           }
         : {}),
-      lore: `Native ${arch.en.toLowerCase()} guarding ${raw.name} (${raw.tier}).`,
+      lore: `Native ${arch.en.toLowerCase()} guarding ${raw.name} (${raw.tier} Ch.${chapter}).`,
     });
   }
 
-  // 1 iconic Boss per Island (27 bosses!) — big Dragon Sovereign bosses with unique color/horn mixes!
+  // 1 iconic Boss per Island! Keep custom boss_* variants untouched; Chapter 1 maintains existing dragon boss rule.
   const bossId = `boss-i${islandId}`;
-  const isBossDragon = raw.bossKind === 'dragon' || islandId % 5 === 0;
+  const isCustomBossKind = raw.bossKind.startsWith('boss_');
+  const isBossDragon =
+    raw.bossKind === 'dragon' || (chapter === 1 && !isCustomBossKind && raw.bossKind !== 'shogun' && islandId % 5 === 0);
   const bdIdx = islandId % DRAGON_VARIANTS.length;
   const bdPal = DRAGON_PALETTES[bdIdx];
   GENERATED_BOSSES.push({
     id: bossId,
-    kind: raw.bossKind === 'shogun' ? 'shogun' : isBossDragon ? 'dragon' : raw.bossKind,
+    kind: isCustomBossKind ? raw.bossKind : raw.bossKind === 'shogun' ? 'shogun' : isBossDragon ? 'dragon' : raw.bossKind,
     name: raw.bossName,
     jpName: raw.bossJp,
     romaji: raw.bossRomaji,
@@ -4809,8 +5179,8 @@ RAW_ISLANDS.forEach((raw, idx) => {
     areaId: stageIdCounter + 4,
     regionIndex,
     isBoss: true,
-    hpBase: Math.round(240 + islandId * 48),
-    atkBase: Math.round(10 + islandId * 2.2),
+    hpBase: Math.round(240 + (regionIndex * 7 + indexInTier + chapter * 3) * 44),
+    atkBase: Math.round(10 + (regionIndex * 6 + indexInTier + chapter * 2) * 2.1),
     weakness: raw.weak,
     primaryColor: isBossDragon ? bdPal.pri : tp.land,
     secondaryColor: isBossDragon ? bdPal.sec : tp.stroke,
@@ -4822,7 +5192,7 @@ RAW_ISLANDS.forEach((raw, idx) => {
           hornStyle: HORN_STYLES[(islandId * 3) % HORN_STYLES.length],
         }
       : {}),
-    lore: `Sovereign boss of ${raw.name} (${raw.tier}). Drops ${ITEM_BY_ID[raw.drop]?.name || 'rare relics'}.`,
+    lore: `Sovereign boss of ${raw.name} (${raw.tier} Ch.${chapter}). Drops ${ITEM_BY_ID[raw.drop]?.name || 'rare relics'}.`,
     guaranteedDropId: raw.drop,
   });
 
@@ -4830,7 +5200,9 @@ RAW_ISLANDS.forEach((raw, idx) => {
   const yPattern = [68, 36, 62, 30, 48];
   for (let l = 0; l < 5; l++) {
     const id = stageIdCounter++;
-    const levelInTier = ++TIER_LV_COUNTER[raw.tier];
+    const prevLv = TIER_LV_COUNTER[tierKey] || 0;
+    const levelInTier = prevLv + 1;
+    TIER_LV_COUNTER[tierKey] = levelInTier;
     const xBase = indexInTier * 48 + 10 + l * 9;
     const isJukugo = raw.promptMode === 'jukugo';
     const promptPool: BossStage['promptPool'] =
@@ -4842,12 +5214,13 @@ RAW_ISLANDS.forEach((raw, idx) => {
         ? 'boss'
         : 'elements';
 
-    const xpReward = 35 + id * 8;
-    const goldReward = 20 + id * 5;
+    const xpReward = 35 + ((regionIndex * 35 + levelInTier + (chapter - 1) * 10) * 8);
+    const goldReward = 20 + ((regionIndex * 35 + levelInTier + (chapter - 1) * 10) * 5);
 
     BOSS_STAGES.push({
       id,
       tier: raw.tier,
+      chapter,
       islandId,
       islandIndexInTier: indexInTier,
       levelInTier,
@@ -4855,7 +5228,7 @@ RAW_ISLANDS.forEach((raw, idx) => {
       regionName: raw.name,
       name: `${raw.name} ${l + 1}`,
       jpName: `${raw.jp}・${l + 1}`,
-      subtitle: `${raw.tier} · ${isJukugo ? 'Jukugo Compounds' : raw.promptMode.toUpperCase()} · ${tp.waves} Waves`,
+      subtitle: `${raw.tier} Ch.${chapter} · ${isJukugo ? 'Jukugo Compounds' : raw.promptMode.toUpperCase()} · ${tp.waves} Waves`,
       theme: tp.theme,
       bossSpeciesId: bossId,
       totalWaves: tp.waves,
@@ -4865,8 +5238,8 @@ RAW_ISLANDS.forEach((raw, idx) => {
       rewardText: `${ITEM_BY_ID[raw.drop]?.name || 'Relic'} + ${goldReward}g`,
       xpReward,
       goldReward,
-      hpScale: 0.72 + l * 0.14,
-      atkScale: 0.8 + l * 0.08,
+      hpScale: 0.72 + l * 0.14 + (chapter - 1) * 0.12,
+      atkScale: 0.8 + l * 0.08 + (chapter - 1) * 0.08,
       skyTop: tp.skyTop,
       skyBottom: tp.skyBottom,
       groundTop: tp.groundTop,
@@ -4876,7 +5249,7 @@ RAW_ISLANDS.forEach((raw, idx) => {
   }
 });
 
-// 108 unique normal monsters + 27 Island Bosses = 135 Bestiary entries across 0 → N1!
+// Expanded Bestiary Roster across KANA → N1 (Chapters I, II & III)!
 export const MONSTER_ROSTER: MonsterSpecies[] = [...GENERATED_MOBS, ...GENERATED_BOSSES];
 
 export const GLOSSARY_KANJI: { char: string; reading: string; meaning: string; color: string }[] = [
@@ -4961,12 +5334,17 @@ export function rollBattleLoot(
     else if (sp.kind === 'crab') add('shell-crab', 1);
     else if (sp.kind === 'crow') add('feather-crow', 1);
     else if (sp.kind === 'tentacle') add('ink-kraken', 1);
-    else if (sp.kind === 'ghost' || sp.kind === 'humanoid_ghost') add('ectoplasm', 1);
-    else if (sp.kind === 'golem') add('rock-golem', 1);
+    else if (sp.kind === 'ghost' || sp.kind === 'humanoid_ghost' || sp.kind === 'jp_yurei') add('ectoplasm', 1);
+    else if (sp.kind === 'golem' || sp.kind === 'skeleton') add('rock-golem', 1);
     else if (sp.kind === 'dragon') add(Math.random() < 0.25 ? 'heart-dragon' : 'scale-dino', 1);
     else if (sp.kind === 'humanoid_slime') add('gel-slime', 2);
     else if (sp.kind === 'humanoid_elemental') add('gem-quartz', 1);
     else if (sp.kind === 'another_rider') add(Math.random() < 0.45 ? 'shard-spark' : 'stone-amber', 1);
+    else if (sp.kind === 'spider' || sp.kind === 'big_fly' || sp.kind === 'dragonfly' || sp.kind === 'moth') {
+      add(Math.random() < 0.5 ? 'feather-crow' : 'petal-sakura', 1);
+    } else if (sp.kind.startsWith('boss_')) {
+      add('gem-quartz', 2);
+    }
   }
 
   // Tier-specific relic & scroll farming drops!
@@ -5023,6 +5401,10 @@ export function loadRpgSave(): RpgSaveData {
         parsed.eyeSwordMode === 0 || parsed.eyeSwordMode === 1 || parsed.eyeSwordMode === 2
           ? parsed.eyeSwordMode
           : DEFAULT_RPG_SAVE.eyeSwordMode,
+      selectedBackgroundId:
+        typeof parsed.selectedBackgroundId === 'string'
+          ? (parsed.selectedBackgroundId as ArenaBackgroundId)
+          : DEFAULT_RPG_SAVE.selectedBackgroundId,
       clearedStages: Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [],
       areaWaveProgress:
         parsed.areaWaveProgress && typeof parsed.areaWaveProgress === 'object'

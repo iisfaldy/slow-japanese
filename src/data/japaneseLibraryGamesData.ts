@@ -1,3 +1,5 @@
+import { FLASHCARD_NEW_THEMES_PACK5, FLASHCARD_PACK5_BY_CATEGORY } from './flashcardExpansionPack5';
+
 export interface JapaneseNameItem {
   id: string;
   kanji: string;
@@ -187,7 +189,7 @@ export interface KanjiCardTheme {
   cards: KanjiFlashcardItem[];
 }
 
-export const KANJI_CARD_THEMES: KanjiCardTheme[] = [
+const BASE_KANJI_CARD_THEMES: KanjiCardTheme[] = [
   {
     id: 'automotive',
     label: 'Otomotif',
@@ -851,4 +853,12 @@ export const KANJI_CARD_THEMES: KanjiCardTheme[] = [
       { id: 'wp_spear', scene: 'wp_spear', kanji: '槍', reading: 'やり', romaji: 'yari', meaningId: 'Tombak', jlpt: 'N1', hp: 150, typeLabel: 'WEAPON', exampleJp: '金の槍で戦います。', exampleId: 'Bertarung dengan tombak emas.' },
     ],
   },
+];
+
+export const KANJI_CARD_THEMES: KanjiCardTheme[] = [
+  ...BASE_KANJI_CARD_THEMES.map((theme) => ({
+    ...theme,
+    cards: [...theme.cards, ...(FLASHCARD_PACK5_BY_CATEGORY[theme.id] || [])],
+  })),
+  ...FLASHCARD_NEW_THEMES_PACK5,
 ];

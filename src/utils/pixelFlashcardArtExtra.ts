@@ -1284,10 +1284,60 @@ export function drawExtraFlashcardScene(ctx: CanvasRenderingContext2D, scene: st
       return true;
     }
     case 'kotatsu_winter': {
-      r(ctx, 0, 0, W, 62, '#FDE68A'); r(ctx, 0, 62, W, 38, '#B45309');
-      r(ctx, 30, 52, 100, 32, '#DC2626');
-      r(ctx, 42, 46, 76, 12, '#78350F');
-      circle(ctx, 80, 44, 6, '#F97316');
+      // Cozy Japanese winter room wall + tatami floor grid
+      r(ctx, 0, 0, W, 56, '#FEF3C7');
+      r(ctx, 0, 52, W, 4, '#92400E'); // wooden baseboard
+      r(ctx, 0, 56, W, 44, '#A3B16B'); // warm tatami mats
+      for (let tx = 0; tx < W; tx += 40) r(ctx, tx, 56, 3, 44, '#14532D');
+      r(ctx, 0, 74, W, 2, '#14532D');
+      for (let ty = 58; ty < H; ty += 3) r(ctx, 0, ty, W, 1, 'rgba(255,255,255,0.12)');
+      // Snowy shoji window at back-right
+      r(ctx, 100, 6, 46, 36, '#78350F');
+      r(ctx, 104, 10, 18, 28, '#DBEAFE');
+      r(ctx, 124, 10, 18, 28, '#DBEAFE');
+      r(ctx, 104, 24, 38, 2, '#78350F');
+      for (const [sx, sy] of [[108, 14], [116, 20], [130, 16], [136, 30], [112, 32]]) {
+        r(ctx, sx, sy, 2, 2, '#FFFFFF');
+      }
+      // Hanging warm scroll wall art at back-left
+      r(ctx, 18, 8, 20, 32, '#7C2D12');
+      r(ctx, 21, 11, 14, 24, '#FFFBEB');
+      circle(ctx, 28, 21, 4, '#DC2626');
+      r(ctx, 24, 27, 8, 2, '#1E293B');
+      // Soft floor shadow under kotatsu
+      r(ctx, 16, 84, 128, 8, 'rgba(20,20,10,0.28)');
+      // Thick draped quilted crimson-and-gold futon blanket with folds
+      poly(ctx, [[18, 84], [30, 52], [130, 52], [142, 84]], '#B91C1C', '#7F1D1D');
+      poly(ctx, [[22, 82], [33, 55], [127, 55], [138, 82]], '#DC2626');
+      // Subtle diamond quilt & cream floral accent pattern
+      for (let fx = 36; fx < 126; fx += 14) {
+        r(ctx, fx, 58, 2, 22, '#991B1B');
+        r(ctx, fx + 6, 63, 4, 4, '#FDE68A');
+        r(ctx, fx + 7, 64, 2, 2, '#F59E0B');
+      }
+      // Warm glowing orange quartz heater glow peeking underneath front hem!
+      r(ctx, 56, 81, 48, 4, '#FB923C');
+      r(ctx, 62, 82, 36, 2, '#FEF08A');
+      // Dark lacquered wooden tabletop with edge highlight
+      r(ctx, 32, 46, 96, 10, '#451A03');
+      r(ctx, 34, 45, 92, 8, '#78350F');
+      r(ctx, 36, 46, 88, 2, '#B45309');
+      // Woven basket of 5 bright mikan oranges on tabletop
+      r(ctx, 66, 41, 24, 7, '#D97706');
+      r(ctx, 68, 44, 20, 3, '#92400E');
+      for (const [ox, oy] of [[71, 39], [77, 38], [83, 39], [74, 34], [80, 34]]) {
+        circle(ctx, ox, oy, 3.6, '#F97316');
+        r(ctx, ox - 1, oy - 3, 2, 1, '#16A34A');
+      }
+      // Ceramic kyusu teapot + 2 green yunomi cups + steam wisps
+      r(ctx, 44, 36, 12, 10, '#334155');
+      r(ctx, 46, 34, 8, 2, '#475569');
+      r(ctx, 56, 39, 4, 3, '#334155'); // spout
+      r(ctx, 40, 39, 4, 2, '#92400E'); // side handle
+      r(ctx, 102, 40, 7, 7, '#E2E8F0'); r(ctx, 103, 41, 5, 2, '#4ADE80');
+      r(ctx, 112, 40, 7, 7, '#E2E8F0'); r(ctx, 113, 41, 5, 2, '#4ADE80');
+      r(ctx, 105, 34, 1, 4, 'rgba(255,255,255,0.8)');
+      r(ctx, 115, 32, 1, 5, 'rgba(255,255,255,0.8)');
       return true;
     }
 

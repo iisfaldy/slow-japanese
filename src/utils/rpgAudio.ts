@@ -1090,6 +1090,133 @@ export function playOverdriveAudio(kind: UltimateKind, muted = false): () => voi
       at(8.95, () => { sfxEarthSmash(0, 1.6); sfxExplosion(0.1, true); });
       break;
 
+    case 'tsukuyomi_crimson_eye':
+    case 'kaleido_mangekyo_vortex':
+    case 'mirror_genjutsu_labyrinth':
+    case 'nightmare_clock_illusion':
+      at(0.6, () => { sfxMysticChime(0, 740); beep(180, 75, 1.4, 'sawtooth', 0.1); });
+      for (let i = 0; i < 6; i++) {
+        at(1.8 + i * 0.55, () => sfxMysticChime(0, 620 - i * 45));
+      }
+      at(4.5, () => sfxElectricArc(0, 1.2, 1.1));
+      at(5.8, () => { sfxSwordSlash(0, 1.5); sfxExplosion(0.08, true); });
+      break;
+
+    case 'amaterasu_black_flames':
+    case 'eclipse_zero_fang':
+      at(0.9, () => sfxMysticChime(0, 520));
+      at(2.4, () => sfxBurningFire(0, 2.8, 1.25));
+      at(5.0, () => { sfxEarthSmash(0, 1.3); sfxExplosion(0.1, true); });
+      break;
+
+    case 'noir_ink_eclipse':
+    case 'shadow_puppet_dominion':
+    case 'silent_crow_dispersion':
+    case 'abyss_monochrome_void':
+      at(1.2, () => sfxWindGust(0, 1.5));
+      at(3.4, () => sfxSwordSlash(0, 1.4));
+      at(4.7, () => { sfxSwordSlash(0, 1.8); sfxExplosion(0.12, true); });
+      break;
+
+    case 'zolda_giga_cannon_mk2':
+    case 'orbital_mecha_drop':
+      for (let g = 0; g < 12; g++) {
+        at(3.1 + g * 0.22, () => beep(175, 85, 0.06, 'sawtooth', 0.07));
+      }
+      at(3.4, () => sfxBeamBlast(0, 2.5, 0.95));
+      at(5.8, () => sfxExplosion(0, true));
+      break;
+
+    case 'dimension_rift_collapse':
+    case 'astral_portal_armada':
+      for (let p = 0; p < 5; p++) {
+        at(1.4 + p * 0.45, () => sfxMysticChime(0, 820 + p * 120));
+        at(3.2 + p * 0.4, () => sfxBeamBlast(0, 0.45, 1.25));
+      }
+      at(6.0, () => sfxExplosion(0, true));
+      break;
+
+    case 'gaia_world_tree_wrath':
+    case 'volcanic_gaia_eruption':
+      at(1.2, () => sfxRockCrack(0));
+      at(2.9, () => sfxBurningFire(0, 2.2, 1.1));
+      at(5.2, () => { sfxEarthSmash(0, 1.6); sfxExplosion(0.1, true); });
+      break;
+
+    case 'colossal_titan_palm':
+    case 'colossal_meteor_stomp':
+      at(1.4, () => sfxWindGust(0, 2.0));
+      at(4.4, () => { sfxEarthSmash(0, 1.9); sfxExplosion(0.06, true); });
+      break;
+
+    case 'dragon3d_crimson_bahamut':
+    case 'dragon3d_frost_sovereign':
+      at(1.1, () => sfxDragonRoar(0, 0.95));
+      at(3.4, () => sfxBeamBlast(0, 2.8, 0.92));
+      at(6.2, () => sfxExplosion(0, true));
+      break;
+
+    case 'blackhole_singularity':
+    case 'cosmic_big_bang':
+      at(1.1, () => { beep(120, 42, 1.8, 'sawtooth', 0.12); sfxMysticChime(0.2, 660); });
+      at(3.4, () => { sfxElectricArc(0, 1.6, 1.05); });
+      at(5.2, () => { sfxBeamBlast(0, 2.2, 0.85); sfxExplosion(0.15, true); });
+      break;
+
+    case 'chrono_timestop':
+    case 'mirror_dimension_shatter':
+    case 'prism_refraction_burst':
+      for (let i = 0; i < 8; i++) {
+        at(1.3 + i * 0.42, () => sfxMysticChime(0, 880 + i * 110));
+      }
+      at(5.6, () => { sfxSwordSlash(0, 1.5); sfxExplosion(0.12, true); });
+      break;
+
+    case 'supernova_flare':
+    case 'asura_hundred_arms':
+    case 'phoenix_rebirth_dive':
+      at(1.2, () => { sfxDragonRoar(0, 0.9); sfxBurningFire(0.15, 2.4, 1.25); });
+      for (let i = 0; i < 8; i++) {
+        at(2.4 + i * 0.28, () => sfxSwordSlash(0, 1.1 + (i % 3) * 0.15));
+      }
+      at(5.3, () => { sfxExplosion(0, true); sfxBurningFire(0.05, 1.2, 1.15); });
+      break;
+
+    case 'leviathan_maelstrom':
+    case 'absolute_zero_coffin':
+      at(1.2, () => { sfxWaterSplash(0, 1.1); sfxDragonRoar(0.3, 0.95); });
+      at(3.5, () => sfxWindGust(0, 1.6));
+      at(5.6, () => { sfxRockCrack(0); sfxExplosion(0.1, true); });
+      break;
+
+    case 'tectonic_cataclysm':
+      at(1.4, () => sfxRockCrack(0));
+      at(3.2, () => sfxEarthSmash(0, 1.2));
+      at(5.2, () => { sfxEarthSmash(0, 1.5); sfxExplosion(0.1, true); });
+      break;
+
+    case 'cyber_orbital_barrage':
+    case 'thunder_qilin_descent':
+    case 'mach_golden_afterimage':
+      for (let i = 0; i < 6; i++) {
+        at(1.4 + i * 0.45, () => { beep(1200 + i * 120, 480, 0.1, 'square', 0.06); sfxElectricArc(0.04, 0.45, 1.1); });
+      }
+      at(4.8, () => { sfxBeamBlast(0, 2.0, 0.95); sfxLightningStrike(0.1, true); sfxExplosion(0.25, true); });
+      break;
+
+    case 'valkyrie_tempest_dive':
+    case 'sakura_blossom_storm':
+    case 'shuriken_hurricane':
+    case 'bloodmoon_crimson_rain':
+    case 'void_chains_execution':
+    case 'necro_soul_harvest':
+      at(1.2, () => sfxWindGust(0, 1.2));
+      for (let i = 0; i < 7; i++) {
+        at(2.1 + i * 0.42, () => sfxSwordSlash(0, 0.95 + (i % 4) * 0.14));
+      }
+      at(5.3, () => { sfxSwordSlash(0, 1.55); sfxExplosion(0.14, true); });
+      break;
+
     default:
       at(1.0, () => sfxElectricArc(0, 0.8, 0.95));
       at(2.2, () => sfxLightningStrike(0, true));

@@ -35,20 +35,26 @@ const TIER_LABEL: Record<RpgTier, string> = {
 };
 
 export const RpgWorldMap: React.FC<RpgWorldMapProps> = ({ save, onStartStage }) => {
-  const [selectedTier, setSelectedTier] = useState<RpgTier>('KANA');
+  const initialStage = useMemo(() => {
+    const firstUncleared = BOSS_STAGES.find((s) => !save.clearedStages.includes(s.id));
+    return firstUncleared || BOSS_STAGES[0];
+  }, []);
+
+  const [selectedTier, setSelectedTier] = useState<RpgTier>(initialStage.tier);
+  const [selectedChapter, setSelectedChapter] = useState<1 | 2 | 3>(initialStage.chapter || 1);
+
+  const effectiveChapter: 1 | 2 | 3 = selectedTier === 'KANA' ? 1 : selectedChapter;
+
   const tierStages = useMemo(
-    () => BOSS_STAGES.filter((s) => s.tier === selectedTier),
-    [selectedTier]
+    () => BOSS_STAGES.filter((s) => s.tier === selectedTier && (s.chapter || 1) === effectiveChapter),
+    [selectedTier, effectiveChapter]
   );
   const tierIslands = useMemo(
-    () => ISLANDS.filter((i) => i.tier === selectedTier),
-    [selectedTier]
+    () => ISLANDS.filter((i) => i.tier === selectedTier && (i.chapter || 1) === effectiveChapter),
+    [selectedTier, effectiveChapter]
   );
 
-  const [selectedId, setSelectedId] = useState<number>(() => {
-    const firstUncleared = BOSS_STAGES.find((s) => !save.clearedStages.includes(s.id));
-    return firstUncleared ? firstUncleared.id : 1;
-  });
+  const [selectedId, setSelectedId] = useState<number>(initialStage.id);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -65,7 +71,7 @@ export const RpgWorldMap: React.FC<RpgWorldMapProps> = ({ save, onStartStage }) 
   const isCleared = save.clearedStages.includes(selected.id);
   const nextWave = getWaveForArea(save, selected);
   const isBossWave = nextWave >= selected.totalWaves;
-  const mapViewWidth = tierIslands.length * 48 + 8;
+  const mapViewWidth = Math.max(1, tierIslands.length) * 48 + 8;
   const mapPxWidth = tierIslands.length === 2 ? 460 : Math.max(980, tierIslands.length * 195);
   const tierClearedCount = tierStages.filter((s) => save.clearedStages.includes(s.id)).length;
 
@@ -81,9 +87,26 @@ export const RpgWorldMap: React.FC<RpgWorldMapProps> = ({ save, onStartStage }) 
 
   const handleSelectTier = (tier: RpgTier) => {
     setSelectedTier(tier);
-    const firstInTier = BOSS_STAGES.filter((s) => s.tier === tier);
+    const ch: 1 | 2 | 3 = tier === 'KANA' ? 1 : selectedChapter;
+    if (tier === 'KANA') setSelectedChapter(1);
+    const firstInTier = BOSS_STAGES.filter((s) => s.tier === tier && (s.chapter || 1) === ch);
     const nextUncleared = firstInTier.find((s) => !save.clearedStages.includes(s.id));
-    setSelectedId(nextUncleared ? nextUncleared.id : firstInTier[0].id);
+    if (nextUncleared) {
+      setSelectedId(nextUncleared.id);
+    } else if (firstInTier[0]) {
+      setSelectedId(firstInTier[0].id);
+    }
+  };
+
+  const handleSelectChapter = (ch: 1 | 2 | 3) => {
+    setSelectedChapter(ch);
+    const inChapter = BOSS_STAGES.filter((s) => s.tier === selectedTier && (s.chapter || 1) === ch);
+    const nextUncleared = inChapter.find((s) => !save.clearedStages.includes(s.id));
+    if (nextUncleared) {
+      setSelectedId(nextUncleared.id);
+    } else if (inChapter[0]) {
+      setSelectedId(inChapter[0].id);
+    }
   };
 
   return (
@@ -108,6 +131,35 @@ export const RpgWorldMap: React.FC<RpgWorldMapProps> = ({ save, onStartStage }) 
           );
         })}
       </div>
+
+      {/* Chapter I / II / III Selector (N5–N1 each have 3 full Chapters with distinct Kanji & Monsters) */}
+      {selectedTier !== 'KANA' && (
+        <div className="grid grid-cols-3 gap-1.5">
+          {([1, 2, 3] as const).map((ch) => {
+            const active = effectiveChapter === ch;
+            const chStages = BOSS_STAGES.filter((s) => s.tier === selectedTier && (s.chapter || 1) === ch);
+            const chCleared = chStages.filter((s) => save.clearedStages.includes(s.id)).length;
+            const roman = ch === 1 ? 'I' : ch === 2 ? 'II' : 'III';
+            return (
+              <button
+                key={ch}
+                type="button"
+                onClick={() => handleSelectChapter(ch)}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border flex items-center justify-between transition-colors ${
+                  active
+                    ? 'bg-[#FFD21E] border-zinc-950 text-zinc-950 shadow-[0_2px_0_#18181B]'
+                    : 'bg-white border-zinc-200 text-zinc-700 hover:border-zinc-950'
+                }`}
+              >
+                <span>Chapter {roman}</span>
+                <span className={`text-[10px] font-mono ${active ? 'text-zinc-900' : 'text-zinc-500'}`}>
+                  {chCleared}/{chStages.length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Wide Scrollable Tier Archipelago */}
       <div className="rounded-3xl overflow-hidden border-2 border-zinc-950 bg-[#165B8D] shadow-[0_5px_0_#18181B]">
@@ -222,7 +274,8 @@ export const RpgWorldMap: React.FC<RpgWorldMapProps> = ({ save, onStartStage }) 
 
         <div className="px-3 py-1.5 bg-black/65 flex items-center justify-between text-[10px] font-bold text-[#FFD21E]">
           <span style={{ fontFamily: '"Silkscreen", monospace' }}>
-            {selectedTier} · {tierClearedCount}/{tierStages.length} CLEARED (TOTAL {save.clearedStages.length}/{BOSS_STAGES.length})
+            {selectedTier}
+            {selectedTier !== 'KANA' ? ` CH.${effectiveChapter === 1 ? 'I' : effectiveChapter === 2 ? 'II' : 'III'}` : ''} · {tierClearedCount}/{tierStages.length} CLEARED (TOTAL {save.clearedStages.length}/{BOSS_STAGES.length})
           </span>
           {tierIslands.length > 2 && <span className="text-zinc-300">Swipe ↔</span>}
         </div>
@@ -233,7 +286,8 @@ export const RpgWorldMap: React.FC<RpgWorldMapProps> = ({ save, onStartStage }) 
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[11px] font-bold text-amber-700">
-              {selected.tier} Lv.{selected.levelInTier} ·{' '}
+              {selected.tier}
+              {selected.tier !== 'KANA' ? ` Ch.${selected.chapter || 1}` : ''} Lv.{selected.levelInTier} ·{' '}
               {selected.promptMode === 'jukugo' ? 'Jukugo Compounds' : selected.promptMode.toUpperCase()} · Weak:{' '}
               {ELEMENT_TAG[selected.weakness]}
             </div>

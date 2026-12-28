@@ -139,7 +139,14 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
     const tick = (now: number) => {
       const t = (now - t0) / 1000;
       ctx.imageSmoothingEnabled = false;
-      drawStageBackground(ctx, BOSS_STAGES[tab === 'auras' ? 20 : 10], t);
+      drawStageBackground(
+        ctx,
+        BOSS_STAGES[tab === 'auras' ? 20 : 10],
+        t,
+        save.selectedBackgroundId && save.selectedBackgroundId !== 'auto'
+          ? save.selectedBackgroundId
+          : 'city_skyscrapers'
+      );
       drawPetSprite(ctx, 72, 74, activePet, t, 1.15);
       drawRiderSprite(ctx, 128, 56, activeSkin, activeWeapon, t, {
         aura: tab === 'auras' || save.eyeSwordMode >= 1 ? equippedAura : null,
@@ -150,7 +157,7 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [activePet, activeShield, activeSkin, activeWeapon, equippedAura, save.eyeSwordMode, tab]);
+  }, [activePet, activeShield, activeSkin, activeWeapon, equippedAura, save.eyeSwordMode, save.selectedBackgroundId, tab]);
 
   const totalBlock = Math.round(
     ((activeWeapon.isTwoHanded ? 0 : activeShield.blockPct) + activePet.blockBonus) * 100
@@ -383,9 +390,19 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
                           2H
                         </span>
                       )}
-                      {w.weaponStyle === 'ganjang_flame' && (
+                      {(w.weaponStyle === 'ganjang_flame' || w.bladeAura === 'slow_fire') && (
                         <span className="px-1.5 py-0.5 rounded bg-orange-500/20 border border-orange-400/60 text-orange-300 text-[8px] font-extrabold shrink-0">
                           FIRE
+                        </span>
+                      )}
+                      {w.bladeAura === 'cursed_lightning' && (
+                        <span className="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/60 text-violet-300 text-[8px] font-extrabold shrink-0">
+                          VOLT
+                        </span>
+                      )}
+                      {w.bladeAura === 'both' && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/60 text-amber-300 text-[8px] font-extrabold shrink-0">
+                          FIRE+VOLT
                         </span>
                       )}
                       {w.hasEye && (
@@ -393,7 +410,7 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
                           EYE
                         </span>
                       )}
-                      {w.animated && !w.hasEye && (
+                      {w.animated && !w.hasEye && !w.bladeAura && (
                         <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 text-[8px] font-extrabold shrink-0">
                           ANIM
                         </span>

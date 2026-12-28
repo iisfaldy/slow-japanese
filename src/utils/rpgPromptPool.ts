@@ -153,6 +153,34 @@ const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
     makeJukugo('N5', '時間', 'じかん', 'jikan', 'Waktu / Jam', 'Kata benda (時 waktu + 間 jeda).', '時間がありません。', 'Jikan ga arimasen.', 'Saya tidak punya waktu.'),
     makeJukugo('N5', '学校', 'がっこう', 'gakkou', 'Sekolah', 'Konsonan ganda つ kecil: がっこう.', '八時に学校へ行きます。', 'Hachiji ni gakkou e ikimasu.', 'Pergi ke sekolah jam delapan.'),
     makeJukugo('N5', '明日', 'あした', 'ashita', 'Besok', 'Bacaan khusus (jukujikun).', '明日また会いましょう。', 'Ashita mata aimashou.', 'Sampai bertemu lagi besok.'),
+    makeJukugo('N5', '先生', 'せんせい', 'sensei', 'Guru', 'Kata benda sapaan hormat.', '先生に質問しました。', 'Sensei ni shitsumon shimashita.', 'Bertanya kepada guru.'),
+    makeJukugo('N5', '大学', 'だいがく', 'daigaku', 'Universitas', 'Kata benda (大 besar + 学 belajar).', '東京の大学へ通います。', 'Toukyou no daigaku e kayoimasu.', 'Kuliah di universitas Tokyo.'),
+    makeJukugo('N5', '午前', 'ごぜん', 'gozen', 'Pagi / A.M.', 'Penanda waktu sebelum tengah hari.', '午前十時に会います。', 'Gozen juuji ni aimasu.', 'Bertemu pukul sepuluh pagi.'),
+    makeJukugo('N5', '午後', 'ごご', 'gogo', 'Sore / P.M.', 'Penanda waktu sesudah tengah hari.', '午後は図書館へ行きます。', 'Gogo wa toshokan e ikimasu.', 'Sore hari pergi ke perpustakaan.'),
+    makeJukugo('N5', '外国', 'がいこく', 'gaikoku', 'Luar negeri', 'Kata benda (外 luar + 国 negara).', '外国の料理を食べます。', 'Gaikoku no ryouri wo tabemasu.', 'Makan masakan luar negeri.'),
+    makeJukugo('N5', '友達', 'ともだち', 'tomodachi', 'Teman', 'Kata benda sehari-hari.', '友達と映画を見ました。', 'Tomodachi to eiga wo mimashita.', 'Menonton film bersama teman.'),
+    makeJukugo('N5', '毎月', 'まいつき', 'maitsuki', 'Setiap bulan', 'Kata keterangan waktu.', '毎月雑誌を買います。', 'Maitsuki zasshi wo kaimasu.', 'Membeli majalah setiap bulan.'),
+    makeJukugo('N5', '毎年', 'まいとし', 'maitoshi', 'Setiap tahun', 'Bisa juga dibaca まいねん.', '毎年旅行に行きます。', 'Maitoshi ryokou ni ikimasu.', 'Setiap tahun pergi berwisata.'),
+    makeJukugo('N5', '来週', 'らいしゅう', 'raishuu', 'Minggu depan', 'Kata benda waktu.', '来週テストがあります。', 'Raishuu tesuto ga arimasu.', 'Minggu depan ada ujian.'),
+    makeJukugo('N5', '今週', 'こんしゅう', 'konshuu', 'Minggu ini', 'Kata benda waktu.', '今週はとても忙しいです。', 'Konshuu wa totemo isogashii desu.', 'Minggu ini sangat sibuk.'),
+    makeJukugo('N5', '先週', 'せんしゅう', 'senshuu', 'Minggu lalu', 'Kata benda waktu.', '先週海へ行きました。', 'Senshuu umi e ikimashita.', 'Minggu lalu pergi ke laut.'),
+    makeJukugo('N5', '図書館', 'としょかん', 'toshokan', 'Perpustakaan', 'Tempat meminjam buku.', '図書館で本を借ります。', 'Toshokan de hon wo karimasu.', 'Meminjam buku di perpustakaan.'),
+    makeJukugo('N5', '飛行機', 'ひこうき', 'hikouki', 'Pesawat terbang', 'Kendaraan udara.', '飛行機で日本へ行きます。', 'Hikouki de Nihon e ikimasu.', 'Pergi ke Jepang naik pesawat.'),
+    makeJukugo('N5', '自転車', 'じてんしゃ', 'jitensha', 'Sepeda', 'Kendaraan roda dua.', '自転車で駅へ行きます。', 'Jitensha de eki e ikimasu.', 'Pergi ke stasiun naik sepeda.'),
+    makeJukugo('N5', '自動車', 'じどうしゃ', 'jidousha', 'Mobil', 'Kendaraan bermotor.', '父は自動車を運転します。', 'Chichi wa jidousha wo unten shimasu.', 'Ayah mengendarai mobil.'),
+    makeJukugo('N5', '新聞', 'しんぶん', 'shinbun', 'Koran / Surat kabar', 'Kata benda.', '毎朝新聞を読みます。', 'Maiasa shinbun wo yomimasu.', 'Setiap pagi membaca koran.'),
+    makeJukugo('N5', '料理', 'りょうり', 'ryouri', 'Masakan', 'Kata benda / suru-verb.', '母の料理はおいしいです。', 'Haha no ryouri wa oishii desu.', 'Masakan ibu sangat enak.'),
+    makeJukugo('N5', '買い物', 'かいもの', 'kaimono', 'Belanja', 'Kata benda / suru-verb.', 'デパートで買い物します。', 'Depaato de kaimono shimasu.', 'Berbelanja di department store.'),
+    makeJukugo('N5', '誕生日', 'たんじょうび', 'tanjoubi', 'Hari ulang tahun', 'Hari kelahiran.', '誕生日にケーキを食べます。', 'Tanjoubi ni keeki wo tabemasu.', 'Makan kue saat ulang tahun.'),
+    makeJukugo('N5', '水泳', 'すいえい', 'suiei', 'Berenang / Olahraga renang', 'Kata benda.', '水泳が得意です。', 'Suiei ga tokui desu.', 'Saya mahir berenang.'),
+    makeJukugo('N5', '天気予報', 'てんきよほう', 'tenkiyohou', 'Prakiraan cuaca', 'Kata benda berita.', '朝の天気予報を見ました。', 'Asa no tenkiyohou wo mimashita.', 'Menonton prakiraan cuaca pagi.'),
+    makeJukugo('N5', '土曜日', 'どようび', 'doyoubi', 'Hari Sabtu', 'Hari keenam dalam seminggu.', '土曜日は休みです。', 'Doyoubi wa yasumi desu.', 'Hari Sabtu adalah hari libur.'),
+    makeJukugo('N5', '日曜日', 'にちようび', 'nichiyoubi', 'Hari Minggu', 'Hari ketujuh dalam seminggu.', '日曜日に公園へ行きます。', 'Nichiyoubi ni kouen e ikimasu.', 'Hari Minggu pergi ke taman.'),
+    makeJukugo('N5', '手紙', 'てがみ', 'tegami', 'Surat', 'Kata benda (手 tangan + 紙 kertas).', '友達に手紙を書きました。', 'Tomodachi ni tegami wo kakimashita.', 'Menulis surat untuk teman.'),
+    makeJukugo('N5', '家族', 'かぞく', 'kazoku', 'Keluarga', 'Kata benda.', '家族みんなで出かけます。', 'Kazoku minna de dekakemasu.', 'Pergi keluar bersama seluruh keluarga.'),
+    makeJukugo('N5', '両親', 'りょうしん', 'ryoushin', 'Kedua orang tua', 'Ayah dan ibu.', '両親にプレゼントを贈ります。', 'Ryoushin ni purezento wo okurimasu.', 'Memberi hadiah untuk orang tua.'),
+    makeJukugo('N5', '食べ物', 'たべもの', 'tabemono', 'Makanan', 'Kata benda.', '好きな食べ物は何ですか。', 'Suki na tabemono wa nan desu ka.', 'Apa makanan kesukaanmu?'),
+    makeJukugo('N5', '飲み物', 'のみもの', 'nomimono', 'Minuman', 'Kata benda.', '冷たい飲み物をください。', 'Tsumetai nomimono wo kudasai.', 'Tolong berikan minuman dingin.'),
   ],
   N4: [
     makeJukugo('N4', '台風', 'たいふう', 'taifuu', 'Topan / Angin taifun', 'Istilah cuaca musim gugur di Jepang.', '台風が近づいています。', 'Taifuu ga chikazuite imasu.', 'Topan sedang mendekat.'),
@@ -176,6 +204,21 @@ const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
     makeJukugo('N4', '安全', 'あんぜん', 'anzen', 'Aman / Keselamatan', 'Kata sifat -na.', 'ここはとても安全です。', 'Koko wa totemo anzen desu.', 'Di sini sangat aman.'),
     makeJukugo('N4', '歴史', 'れきし', 'rekishi', 'Sejarah', 'Kata benda.', '日本の歴史が好きです。', 'Nihon no rekishi ga suki desu.', 'Saya suka sejarah Jepang.'),
     makeJukugo('N4', '文化', 'ぶんか', 'bunka', 'Budaya', 'Kata benda.', '外国の文化を学びます。', 'Gaikoku no bunka wo manabimasu.', 'Mempelajari budaya negara asing.'),
+    makeJukugo('N4', '習慣', 'しゅうかん', 'shuukan', 'Kebiasaan / Adat', 'Kata benda.', '早起きの習慣をつけます。', 'Hayaoki no shuukan wo tsukemasu.', 'Membiasakan bangun pagi.'),
+    makeJukugo('N4', '自由', 'じゆう', 'jiyuu', 'Bebas / Kebebasan', 'Kata benda & kata sifat -na.', '今日は自由な時間があります。', 'Kyou wa jiyuu na jikan ga arimasu.', 'Hari ini ada waktu bebas.'),
+    makeJukugo('N4', '意見', 'いけん', 'iken', 'Pendapat / Opini', 'Kata benda.', 'あなたの意見を聞かせてください。', 'Anata no iken wo kikasete kudasai.', 'Tolong ceritakan pendapat Anda.'),
+    makeJukugo('N4', '産業', 'さんぎょう', 'sangyou', 'Industri', 'Kata benda ekonomi.', 'この町は自動車産業が盛んです。', 'Kono machi wa jidousha sangyou ga sakan desu.', 'Kota ini industrinya maju.'),
+    makeJukugo('N4', '教育', 'きょういく', 'kyouiku', 'Pendidikan', 'Kata benda / suru-verb.', '教育はとても大切です。', 'Kyouiku wa totemo taisetsu desu.', 'Pendidikan sangatlah penting.'),
+    makeJukugo('N4', '社会', 'しゃかい', 'shakai', 'Masyarakat / Sosial', 'Kata benda.', '社会のルールを守ります。', 'Shakai no ruuru wo mamorimasu.', 'Mematuhi aturan masyarakat.'),
+    makeJukugo('N4', '技術', 'ぎじゅつ', 'gijutsu', 'Teknologi / Keahlian', 'Kata benda.', '新しい技術を研究しています。', 'Atarashii gijutsu wo kenkyuu shite imasu.', 'Sedang meneliti teknologi baru.'),
+    makeJukugo('N4', '研究', 'けんきゅう', 'kenkyuu', 'Penelitian / Riset', 'Kata benda / suru-verb.', '大学で科学を研究します。', 'Daigaku de kagaku wo kenkyuu shimasu.', 'Meneliti sains di universitas.'),
+    makeJukugo('N4', '経済', 'けいざい', 'keizai', 'Ekonomi', 'Kata benda.', '経済のニュースを読みます。', 'Keizai no nyuusu wo yomimasu.', 'Membaca berita ekonomi.'),
+    makeJukugo('N4', '政治', 'せいじ', 'seiji', 'Politik', 'Kata benda.', '日本の政治に関心があります。', 'Nihon no seiji ni kanshin ga arimasu.', 'Saya tertarik pada politik Jepang.'),
+    makeJukugo('N4', '注意', 'ちゅうい', 'chuui', 'Perhatian / Peringatan', 'Kata benda / suru-verb.', '車に注意してください。', 'Kuruma ni chuui shite kudasai.', 'Harap berhati-hati terhadap mobil.'),
+    makeJukugo('N4', '成功', 'せいこう', 'seikou', 'Berhasil / Sukses', 'Kata benda / suru-verb.', '実験は成功しました。', 'Jikken wa seikou shimashita.', 'Eksperimennya berhasil.'),
+    makeJukugo('N4', '失敗', 'しっぱい', 'shippai', 'Gagal / Kegagalan', 'Kata benda / suru-verb.', '失敗から多くを学びます。', 'Shippai kara ooku wo manabimasu.', 'Belajar banyak dari kegagalan.'),
+    makeJukugo('N4', '利用', 'りよう', 'riyou', 'Pemanfaatan / Menggunakan', 'Kata benda / suru-verb.', '毎日電車を利用します。', 'Mainichi densha wo riyou shimasu.', 'Setiap hari menggunakan kereta.'),
+    makeJukugo('N4', '予約', 'よやく', 'yoyaku', 'Pemesanan / Reservasi', 'Kata benda / suru-verb.', 'ホテルを予約しました。', 'Hoteru wo yoyaku shimashita.', 'Sudah memesan kamar hotel.'),
   ],
   N3: [
     makeJukugo('N3', '勝利', 'しょうり', 'shouri', 'Kemenangan', 'Kata benda / suru-verb.', 'チームが勝利をつかんだ。', 'Chiimu ga shouri wo tsukanda.', 'Tim berhasil meraih kemenangan.'),
@@ -199,6 +242,20 @@ const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
     makeJukugo('N3', '結果', 'けっか', 'kekka', 'Hasil', 'Kata benda.', 'いい結果が出てうれしい。', 'Ii kekka ga dete ureshii.', 'Senang karena hasil bagus keluar.'),
     makeJukugo('N3', '発見', 'はっけん', 'hakken', 'Penemuan', 'Kata benda / suru-verb.', '古い遺跡を発見した。', 'Furui iseki wo hakken shita.', 'Menemukan reruntuhan kuno.'),
     makeJukugo('N3', '感動', 'かんどう', 'kandou', 'Terharu / Kagum', 'Kata benda / suru-verb.', 'その映画に感動しました。', 'Sono eiga ni kandou shimashita.', 'Saya terharu dengan film itu.'),
+    makeJukugo('N3', '感謝', 'かんしゃ', 'kansha', 'Rasa syukur / Terima kasih', 'Kata benda / suru-verb.', '助けてくれて感謝します。', 'Tasukete kurete kansha shimasu.', 'Terima kasih telah membantu.'),
+    makeJukugo('N3', '想像', 'そうぞう', 'souzou', 'Imajinasi / Membayangkan', 'Kata benda / suru-verb.', '未来の姿を想像する。', 'Mirai no sugata wo souzou suru.', 'Membayangkan wujud masa depan.'),
+    makeJukugo('N3', '現実', 'げんじつ', 'genjitsu', 'Kenyataan / Realitas', 'Kata benda.', '夢が現実になりました。', 'Yume ga genjitsu ni narimashita.', 'Mimpi menjadi kenyataan.'),
+    makeJukugo('N3', '可能性', 'かのうせい', 'kanousei', 'Kemungkinan / Potensi', 'Kata benda.', 'まだ勝利の可能性はある。', 'Mada shouri no kanousei wa aru.', 'Masih ada kemungkinan menang.'),
+    makeJukugo('N3', '責任', 'せきにん', 'sekinin', 'Tanggung jawab', 'Kata benda.', '自分の責任を果たす。', 'Jibun no sekinin wo hatasu.', 'Menunaikan tanggung jawab sendiri.'),
+    makeJukugo('N3', '意識', 'いしき', 'ishiki', 'Kesadaran', 'Kata benda / suru-verb.', '健康を意識して歩く。', 'Kenkou wo ishiki shite aruku.', 'Berjalan dengan memperhatikan kesehatan.'),
+    makeJukugo('N3', '協力', 'きょうりょく', 'kyouryoku', 'Kerja sama', 'Kata benda / suru-verb.', 'みんなで協力して直す。', 'Minna de kyouryoku shite naosu.', 'Memperbaiki dengan kerja sama semua orang.'),
+    makeJukugo('N3', '目標', 'もくひょう', 'mokuhyou', 'Target / Tujuan', 'Kata benda.', '今年の目標を決めた。', 'Kotoshi no mokuhyou wo kimeta.', 'Menentukan target tahun ini.'),
+    makeJukugo('N3', '表現', 'ひょうげん', 'hyougen', 'Ekspresi / Ungkapan', 'Kata benda / suru-verb.', '気持ちを言葉で表現する。', 'Kimochi wo kotoba de hyougen suru.', 'Mengungkapkan perasaan dengan kata.'),
+    makeJukugo('N3', '影響', 'えいきょう', 'eikyou', 'Pengaruh / Dampak', 'Kata benda / suru-verb.', '天気が予定に影響する。', 'Tenki ga yotei ni eikyou suru.', 'Cuaca memengaruhi rencana.'),
+    makeJukugo('N3', '比較', 'ひかく', 'hikaku', 'Perbandingan', 'Kata benda / suru-verb.', '二つの方法を比較する。', 'Futatsu no houhou wo hikaku suru.', 'Membandingkan dua cara.'),
+    makeJukugo('N3', '解決', 'かいけつ', 'kaiketsu', 'Penyelesaian / Solusi', 'Kata benda / suru-verb.', '問題を早く解決しよう。', 'Mondai wo hayaku kaiketsu shiyou.', 'Mari segera selesaikan masalahnya.'),
+    makeJukugo('N3', '変化', 'へんか', 'henka', 'Perubahan', 'Kata benda / suru-verb.', '季節の変化を感じる。', 'Kisetsu no henka wo kanjiru.', 'Merasakan perubahan musim.'),
+    makeJukugo('N3', '状況', 'じょうきょう', 'joukyou', 'Situasi / Kondisi', 'Kata benda.', '今の状況を説明する。', 'Ima no joukyou wo setsumei suru.', 'Menjelaskan situasi saat ini.'),
   ],
   N2: [
     makeJukugo('N2', '疾風', 'しっぷう', 'shippuu', 'Angin kencang / Badai cepat', 'Sering dipakai dalam karya aksi & sastra.', '疾風のように駆け抜けた。', 'Shippuu no you ni kakenuketa.', 'Melaju menembus secepat angin kencang.'),
@@ -222,6 +279,20 @@ const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
     makeJukugo('N2', '威厳', 'いげん', 'igen', 'Kewibawaan', 'Kata benda.', '威厳に満ちた王の姿。', 'Igen ni michita ou no sugata.', 'Sosok raja yang penuh kewibawaan.'),
     makeJukugo('N2', '試練', 'しれん', 'shiren', 'Ujian berat / Cobaan', 'Kata benda.', '厳しい試練を乗り越える。', 'Kibishii shiren wo norikoeru.', 'Melewati ujian berat.'),
     makeJukugo('N2', '閃光', 'せんこう', 'senkou', 'Kilatan cahaya', 'Kata benda.', '闇に閃光が走った。', 'Yami ni senkou ga hashitta.', 'Kilatan cahaya melintas di kegelapan.'),
+    makeJukugo('N2', '圧倒', 'あっとう', 'attou', 'Menguasai / Melumpuhkan lawan', 'Kata benda / suru-verb.', '相手の実力を圧倒した。', 'Aite no jitsuryoku wo attou shita.', 'Unggul telak dari kekuatan lawan.'),
+    makeJukugo('N2', '均衡', 'きんこう', 'kinkou', 'Keseimbangan', 'Kata benda.', '力の均衡が保たれている。', 'Chikara no kinkou ga tamotarete iru.', 'Keseimbangan kekuatan tetap terjaga.'),
+    makeJukugo('N2', '象徴', 'しょうちょう', 'shouchou', 'Simbol / Lambang', 'Kata benda.', '平和の象徴として知られる。', 'Heiwa no shouchou toshite shirareru.', 'Dikenal sebagai lambang perdamaian.'),
+    makeJukugo('N2', '維持', 'いじ', 'iji', 'Mempertahankan / Merawat', 'Kata benda / suru-verb.', '安全を維持する仕組み。', 'Anzen wo iji suru shikumi.', 'Mekanisme untuk menjaga keselamatan.'),
+    makeJukugo('N2', '崩壊', 'ほうかい', 'houkai', 'Runtuh / Kehancuran', 'Kata benda / suru-verb.', '古い城壁が崩壊した。', 'Furui jouheki ga houkai shita.', 'Tembok kastel tua itu runtuh.'),
+    makeJukugo('N2', '洞察', 'どうさつ', 'dousatsu', 'Wawasan tajam / Intuisi mendalam', 'Kata benda / suru-verb.', '鋭い洞察力で真実を見抜く。', 'Surudoi dousatsuryoku de shinjitsu wo minuku.', 'Melihat kebenaran lewat intuisi tajam.'),
+    makeJukugo('N2', '蓄積', 'ちくせき', 'chikuseki', 'Akumulasi / Penumpukan', 'Kata benda / suru-verb.', '長年の知識を蓄積する。', 'Naganen no chishiki wo chikuseki suru.', 'Mengakumulasi pengetahuan bertahun-tahun.'),
+    makeJukugo('N2', '克服', 'こくふく', 'kokufuku', 'Mengatasi / Menaklukkan', 'Kata benda / suru-verb.', '弱点を克服して強くなる。', 'Jakuten wo kokufuku shite tsuyoku naru.', 'Menaklukkan kelemahan agar jadi kuat.'),
+    makeJukugo('N2', '発揮', 'はっき', 'hakki', 'Menunjukkan kemampuan penuh', 'Kata benda / suru-verb.', '本番で実力を発揮する。', 'Honban de jitsuryoku wo hakki suru.', 'Menunjukkan kemampuan terbaik saat laga.'),
+    makeJukugo('N2', '継承', 'けいしょう', 'keishou', 'Mewarisi / Suksesi', 'Kata benda / suru-verb.', '伝統の技を継承する。', 'Dentou no waza wo keishou suru.', 'Mewarisi teknik tradisional.'),
+    makeJukugo('N2', '鼓動', 'こどう', 'kodou', 'Detak jantung', 'Kata benda puitis.', '胸の鼓動が速くなる。', 'Mune no kodou ga hayaku naru.', 'Detak jantung di dada semakin cepat.'),
+    makeJukugo('N2', '幽玄', 'ゆうげん', 'yuugen', 'Keindahan misterius mendalam', 'Konsep estetika klasik Jepang.', '幽玄な森の風景。', 'Yuugen na mori no fuukei.', 'Pemandangan hutan yang misterius mendalam.'),
+    makeJukugo('N2', '迅雷', 'じんらい', 'jinrai', 'Petir cepat menyambar', 'Kata benda sastra.', '迅雷の如く切り込む。', 'Jinrai no gotoku kirikomu.', 'Menebas masuk bagaikan petir cepat.'),
+    makeJukugo('N2', '剛剣', 'ごうけん', 'gouken', 'Pedang kokoh perkasa', 'Kata benda klasik.', '剛剣一閃で敵を斬る。', 'Gouken issen de teki wo kiru.', 'Menebas musuh dengan satu ayunan pedang kokoh.'),
   ],
   N1: [
     makeJukugo('N1', '一閃', 'いっせん', 'issen', 'Satu tebasan kilat', 'Ungkapan sastra / jurus pedang.', '光が一閃した。', 'Hikari ga issen shita.', 'Cahaya berkilat dalam satu tebasan.'),
@@ -245,6 +316,20 @@ const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
     makeJukugo('N1', '威容', 'いよう', 'iyou', 'Penampilan gagah perkasa', 'Kata benda formal.', '竜の威容に圧倒される。', 'Ryuu no iyou ni attou sareru.', 'Terkesima oleh penampilan gagah sang naga.'),
     makeJukugo('N1', '覇道', 'はどう', 'hadou', 'Jalan sang penguasa', 'Kata benda klasik.', '己の覇道を貫く。', 'Onore no hadou wo tsuranuku.', 'Meneguhkan jalan penguasanya sendiri.'),
     makeJukugo('N1', '神域', 'しんいき', 'shiniki', 'Kawasan suci para dewa', 'Kata benda sastrawi.', '誰も踏み入れぬ神域。', 'Dare mo fumiirenu shiniki.', 'Kawasan suci yang tak terjamah siapa pun.'),
+    makeJukugo('N1', '殲滅', 'せんめつ', 'senmetsu', 'Pemusnahan total', 'Kata benda / suru-verb.', '闇の軍勢を殲滅する。', 'Yami no gunzei wo senmetsu suru.', 'Memusnahkan pasukan kegelapan.'),
+    makeJukugo('N1', '顕現', 'けんげん', 'kengen', 'Perwujudan / Manifestasi', 'Kata benda / suru-verb.', '真の力が顕現した。', 'Shin no chikara ga kengen shita.', 'Kekuatan sejati telah bermanifestasi.'),
+    makeJukugo('N1', '凌駕', 'りょうが', 'ryouga', 'Melampaui / Mengungguli', 'Kata benda / suru-verb.', '師匠の技を凌駕する。', 'Shishou no waza wo ryouga suru.', 'Melampaui jurus sang guru.'),
+    makeJukugo('N1', '永劫', 'えいごう', 'eigou', 'Keabadian sepanjang masa', 'Kata benda sastra.', '永劫の時を刻む。', 'Eigou no toki wo kizamu.', 'Mengukir waktu keabadian.'),
+    makeJukugo('N1', '蒼穹', 'そうきゅう', 'soukyuu', 'Cakrawala biru agung', 'Kata benda sastra.', '蒼穹を貫く一撃。', 'Soukyuu wo tsuranuku ichigeki.', 'Serangan menembus cakrawala biru.'),
+    makeJukugo('N1', '刹那', 'せつな', 'setsuna', 'Sekejap mata / Sepersekian detik', 'Kata benda klasik.', '刹那の隙を突く。', 'Setsuna no suki wo tsuku.', 'Menyerang celah dalam sekejap mata.'),
+    makeJukugo('N1', '冥府', 'めいふ', 'meifu', 'Alam baka / Dunia bawah', 'Kata benda mitologi.', '冥府の門が開く。', 'Meifu no mon ga hiraku.', 'Gerbang dunia bawah terbuka.'),
+    makeJukugo('N1', '終焉', 'しゅうえん', 'shuuen', 'Akhir zaman / Kematian akhir', 'Kata benda sastra.', '長い戦いの終焉が来る。', 'Nagai tatakai no shuuen ga kuru.', 'Akhir dari pertempuran panjang telah tiba.'),
+    makeJukugo('N1', '創世', 'そうせい', 'sousei', 'Penciptaan dunia / Genesis', 'Kata benda.', '新世界の創世が始まる。', 'Shinsekai no sousei ga hajimaru.', 'Penciptaan dunia baru dimulai.'),
+    makeJukugo('N1', '暁光', 'ぎょうこう', 'gyoukou', 'Cahaya fajar menyingsing', 'Kata benda puitis.', '雲間から暁光が差す。', 'Kumoma kara gyoukou ga sasu.', 'Cahaya fajar bersinar dari sela awan.'),
+    makeJukugo('N1', '森羅', 'しんら', 'shinra', 'Segala ciptaan alam semesta', 'Bagian dari 森羅万象.', '森羅万象を司る力。', 'Shinra banshou wo tsukasadoru chikara.', 'Kekuatan yang mengatur seluruh alam semesta.'),
+    makeJukugo('N1', '飛翔', 'ひしょう', 'hishou', 'Terbang membubung tinggi', 'Kata benda / suru-verb.', '黄金の翼で飛翔する。', 'Ougon no tsubasa de hishou suru.', 'Terbang tinggi dengan sayap emas.'),
+    makeJukugo('N1', '揺籃', 'ようらん', 'youran', 'Buaian awal peradaban', 'Kata benda sastra.', '文明の揺籃の地。', 'Bunmei no youran no chi.', 'Tanah kelahiran peradaban.'),
+    makeJukugo('N1', '熾烈', 'しれつ', 'shiretsu', 'Sengit membakar / Sengit ekstrem', 'Kata sifat -na.', '熾烈な攻防が続く。', 'Shiretsu na koubou ga tsuzuku.', 'Serang-bertahan yang sengit terus berlanjut.'),
   ],
 };
 
@@ -296,8 +381,8 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
   if (loadingPromises[level]) return loadingPromises[level]!;
 
   loadingPromises[level] = Promise.all([
-    openSourceApi.getKanjiList(level, 280).catch(() => ({ items: [] })),
-    openSourceApi.getVocab(level, '', 360).catch(() => ({ items: [] })),
+    openSourceApi.getKanjiList(level, 1000).catch(() => ({ items: [] })),
+    openSourceApi.getVocab(level, '', 1200).catch(() => ({ items: [] })),
   ]).then(([kanjiRes, vocabRes]) => {
     const seen = new Set<string>();
     const jList: PromptEntry[] = [];
@@ -340,7 +425,7 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
       });
     }
 
-    // Also harvest any compound jukugo attached to kanji entries
+    // Harvest compound jukugo AND single kanji readings attached to kanji entries
     for (const k of kanjiRes.items || []) {
       for (const j of k.jukugo || []) {
         if (!j.word || j.word.length < 2 || !/[\u4e00-\u9faf]{2,}/.test(j.word)) continue;
@@ -372,6 +457,36 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
           detail,
         });
       }
+
+      if (k.kanji && !seen.has(k.kanji)) {
+        const rawRead = k.kunReadings?.[0]?.kana || k.onReadings?.[0]?.kana;
+        if (rawRead) {
+          const hira = toHiragana(rawRead);
+          if (isPureKanaReading(hira) && hira.length <= 6) {
+            seen.add(k.kanji);
+            const existing = detailByQuestion.get(k.kanji);
+            const detail: PromptDetailInfo = {
+              kanji: k.kanji,
+              reading: hira,
+              romaji: kanaToRomaji(hira),
+              meaningId: existing?.meaningId || (k.meanings || []).slice(0, 3).join(', ') || 'Kanji JLPT',
+              jlpt: level,
+              usage: existing?.usage || `Kanji tunggal level ${level}`,
+              exampleJp: existing?.exampleJp,
+              exampleRomaji: existing?.exampleRomaji,
+              exampleId: existing?.exampleId,
+            };
+            registerDetail(hira, k.kanji, detail);
+            jList.push({
+              question: k.kanji,
+              answer: hira,
+              hint: `${level} Kanji · Read in ひらがな`,
+              speakText: hira,
+              detail,
+            });
+          }
+        }
+      }
     }
 
     if (jList.length >= 6) liveJukugoCache[level] = jList;
@@ -390,18 +505,29 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 /**
- * Deterministically partition a tier pool into non-overlapping island slices
- * so newly added islands (especially N4–N1 islands 6 & 7) serve distinct kanji!
+ * Deterministically partition a tier pool by Chapter (I/II/III) first,
+ * and then into non-overlapping island slices so Chapters I, II & III serve distinct Kanji!
  */
-function pickIslandBucket(fullPool: PromptEntry[], islandIndexInTier: number, totalBuckets: number): PromptEntry[] {
-  if (totalBuckets <= 1 || fullPool.length < totalBuckets * 3) return fullPool;
-  const bucket: PromptEntry[] = [];
-  for (let i = 0; i < fullPool.length; i++) {
-    if (i % totalBuckets === islandIndexInTier % totalBuckets) {
-      bucket.push(fullPool[i]);
-    }
+function pickChapterIslandBucket(
+  fullPool: PromptEntry[],
+  chapter: 1 | 2 | 3,
+  totalChapters: number,
+  islandIndexInTier: number,
+  totalIslandsInTier: number
+): PromptEntry[] {
+  const chapterPool =
+    totalChapters > 1 && fullPool.length >= totalChapters * 4
+      ? fullPool.filter((_, idx) => idx % totalChapters === (chapter - 1) % totalChapters)
+      : fullPool;
+  const activeChapterPool = chapterPool.length >= 4 ? chapterPool : fullPool;
+
+  if (totalIslandsInTier <= 1 || activeChapterPool.length < totalIslandsInTier * 2) {
+    return activeChapterPool;
   }
-  return bucket.length >= 3 ? bucket : fullPool;
+  const bucket = activeChapterPool.filter(
+    (_, idx) => idx % totalIslandsInTier === islandIndexInTier % totalIslandsInTier
+  );
+  return bucket.length >= 2 ? bucket : activeChapterPool;
 }
 
 export function buildStagePrompt(stage: BossStage): BattlePrompt {
@@ -425,10 +551,12 @@ export function buildStagePrompt(stage: BossStage): BattlePrompt {
   }
 
   const totalIslandsInTier = stage.tier === 'KANA' ? 2 : stage.tier === 'N5' ? 5 : 7;
+  const chapter: 1 | 2 | 3 = stage.chapter || 1;
+  const totalChapters = stage.tier === 'KANA' ? 1 : 3;
   const pool =
     stage.promptMode === 'katakana'
       ? basePool
-      : pickIslandBucket(basePool, stage.islandIndexInTier, totalIslandsInTier);
+      : pickChapterIslandBucket(basePool, chapter, totalChapters, stage.islandIndexInTier, totalIslandsInTier);
 
   const target = pool[Math.floor(Math.random() * pool.length)];
   const distinctWrongEntries: PromptEntry[] = [];

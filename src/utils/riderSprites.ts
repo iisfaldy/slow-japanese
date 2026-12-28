@@ -1,4 +1,5 @@
 import type {
+  ArenaBackgroundId,
   BladeVariant,
   BossStage,
   MonsterSpecies,
@@ -77,6 +78,7 @@ export interface ActiveEnemyVisual {
 
 export interface BattleSceneState {
   stage: BossStage;
+  bgOverride?: Exclude<ArenaBackgroundId, 'auto'> | null;
   skin: RiderSkin;
   weapon: RiderWeapon;
   shield?: RiderShield | null;
@@ -116,16 +118,61 @@ export function getEnemySlotPositions(count: number): { x: number; y: number }[]
   ];
 }
 
-export function drawStageBackground(ctx: CanvasRenderingContext2D, stage: BossStage, time: number) {
+export function drawStageBackground(
+  ctx: CanvasRenderingContext2D,
+  stage: BossStage,
+  time: number,
+  bgOverride?: ArenaBackgroundId | null
+) {
+  const mode = bgOverride && bgOverride !== 'auto' ? bgOverride : null;
+
+  // Resolve sky & ground palette override for explicit Savana / 5 Destroyed Cities
+  let skyTop = stage.skyTop;
+  let skyBottom = stage.skyBottom;
+  let groundTop = stage.groundTop;
+  let groundBottom = stage.groundBottom;
+
+  if (mode === 'savana') {
+    skyTop = '#60A5FA';
+    skyBottom = '#DBEAFE';
+    groundTop = '#65A30D';
+    groundBottom = '#3F6212';
+  } else if (mode === 'city_overturned') {
+    skyTop = '#431407';
+    skyBottom = '#EA580C';
+    groundTop = '#334155';
+    groundBottom = '#18181B';
+  } else if (mode === 'city_abandoned') {
+    skyTop = '#334155';
+    skyBottom = '#64748B';
+    groundTop = '#4D7C0F';
+    groundBottom = '#27272A';
+  } else if (mode === 'city_skyscrapers') {
+    skyTop = '#18181B';
+    skyBottom = '#7F1D1D';
+    groundTop = '#27272A';
+    groundBottom = '#09090B';
+  } else if (mode === 'city_freeway') {
+    skyTop = '#451A03';
+    skyBottom = '#B45309';
+    groundTop = '#57534E';
+    groundBottom = '#292524';
+  } else if (mode === 'city_neon_ruin') {
+    skyTop = '#09051A';
+    skyBottom = '#312E81';
+    groundTop = '#1E293B';
+    groundBottom = '#09090B';
+  }
+
   const bands = 6;
   for (let i = 0; i < bands; i++) {
     const y = Math.floor((i * 86) / bands);
     const h = Math.ceil(86 / bands) + 1;
     const t = i / (bands - 1);
-    ctx.fillStyle = i < bands / 2 ? stage.skyTop : stage.skyBottom;
+    ctx.fillStyle = i < bands / 2 ? skyTop : skyBottom;
     ctx.fillRect(0, y, RPG_W, h);
     if (i > 0 && i < bands - 1 && t > 0.2) {
-      ctx.fillStyle = stage.skyTop;
+      ctx.fillStyle = skyTop;
       ctx.globalAlpha = Math.max(0.1, 0.85 - t);
       for (let x = 0; x < RPG_W; x += 4) {
         if ((x / 4 + i) % 2 === 0) ctx.fillRect(x, y, 2, 2);
@@ -134,7 +181,218 @@ export function drawStageBackground(ctx: CanvasRenderingContext2D, stage: BossSt
     }
   }
 
-  if (stage.theme === 'meadow') {
+  if (mode === 'city_overturned') {
+    // DESTROYED CITY 1: Flipped/overturned cars, crooked lamp posts, cracked avenue & ruined skyline
+    px(ctx, 184, 10, 16, 16, '#FDBA74');
+    px(ctx, 187, 13, 10, 10, '#FEF08A');
+    // Ruined jagged skyline silhouettes
+    for (let x = 0; x < RPG_W; x += 26) {
+      const bh = 24 + ((x * 11) % 24);
+      px(ctx, x, 86 - bh, 22, bh, '#1F2937');
+      px(ctx, x + 3, 86 - bh + 5, 4, 4, '#09090B');
+      px(ctx, x + 12, 86 - bh + 11, 4, 4, '#FB923C');
+      if (x % 52 === 0) px(ctx, x + 14, 86 - bh - 5, 5, 5, '#1F2937');
+    }
+    // Crooked broken streetlight
+    px(ctx, 114, 34, 2, 52, '#3F3F46');
+    px(ctx, 114, 34, 11, 2, '#52525B');
+    px(ctx, 123, 36, 4, 3, Math.sin(time * 9) > 0 ? '#FEF08A' : '#71717A');
+
+    // Ground asphalt road + cracked yellow divider
+    px(ctx, 0, 86, RPG_W, 4, groundTop);
+    px(ctx, 0, 90, RPG_W, RPG_H - 90, groundBottom);
+    for (let rx = 6; rx < RPG_W; rx += 22) {
+      px(ctx, rx, 106, 10, 2, '#FACC15');
+    }
+    px(ctx, 42, 95, 14, 2, '#09090B');
+    px(ctx, 168, 116, 18, 2, '#09090B');
+
+    // Overturned flipped red sedan (left-mid): roof flat on ground, wheels pointing UP!
+    px(ctx, 22, 80, 32, 7, '#991B1B'); // upside-down body
+    px(ctx, 27, 86, 22, 4, '#7F1D1D'); // crushed roof on road
+    px(ctx, 29, 82, 7, 3, '#38BDF8'); // cracked windshield glass
+    px(ctx, 40, 82, 7, 3, '#38BDF8');
+    px(ctx, 25, 76, 6, 5, '#09090B'); // tire 1 in air
+    px(ctx, 27, 78, 2, 2, '#94A3B8');
+    px(ctx, 44, 76, 6, 5, '#09090B'); // tire 2 in air
+    px(ctx, 46, 78, 2, 2, '#94A3B8');
+
+    // Overturned flipped blue van (right-mid) + smoke plume
+    px(ctx, 174, 77, 38, 10, '#1D4ED8');
+    px(ctx, 179, 85, 28, 4, '#1E3A8A');
+    px(ctx, 178, 72, 7, 6, '#09090B');
+    px(ctx, 199, 72, 7, 6, '#09090B');
+    px(ctx, 185, 79, 12, 4, '#09090B');
+    for (let s = 0; s < 4; s++) {
+      const sy = 70 - ((time * 12 + s * 9) % 24);
+      px(ctx, 190 + Math.sin(time * 4 + s) * 3, sy, 4, 3, '#71717A');
+    }
+    // Fallen orange traffic cone
+    px(ctx, 134, 86, 6, 3, '#F97316');
+    px(ctx, 135, 86, 2, 3, '#FFFFFF');
+    px(ctx, 0, 126, RPG_W, 10, '#00000044');
+    return;
+  }
+
+  if (mode === 'city_abandoned') {
+    // DESTROYED CITY 2: Abandoned houses, boarded windows, collapsed roofs & overgrown vines
+    // Eerie misty clouds
+    const c1 = ((time * 3) % (RPG_W + 40)) - 20;
+    px(ctx, c1, 18, 28, 5, '#94A3B8');
+    px(ctx, c1 + 40, 26, 22, 4, '#64748B');
+
+    // Abandoned House 1 (left, sagging roof + boarded windows)
+    px(ctx, 8, 46, 54, 42, '#475569');
+    px(ctx, 4, 42, 62, 6, '#1E293B'); // tilted roof
+    px(ctx, 14, 36, 38, 6, '#334155');
+    px(ctx, 16, 54, 12, 11, '#09090B');
+    px(ctx, 15, 57, 14, 3, '#78350F'); // wooden plank board!
+    px(ctx, 38, 54, 12, 11, '#09090B');
+    px(ctx, 37, 60, 14, 3, '#78350F');
+    px(ctx, 26, 70, 12, 18, '#292524'); // broken door
+    // Moss & overgrown vines
+    px(ctx, 10, 48, 6, 22, '#365314');
+    px(ctx, 50, 56, 8, 24, '#4D7C0F');
+
+    // Abandoned House 2 (right, half-collapsed wall)
+    px(ctx, 156, 40, 70, 48, '#3F3F46');
+    px(ctx, 152, 34, 44, 7, '#18181B'); // collapsed right half of roof!
+    px(ctx, 164, 48, 13, 12, '#09090B');
+    px(ctx, 190, 48, 14, 12, '#09090B');
+    px(ctx, 188, 52, 18, 3, '#92400E');
+    px(ctx, 178, 68, 14, 20, '#09090B');
+    px(ctx, 158, 60, 10, 26, '#365314');
+
+    // Tilted wooden picket fence in mid-ground
+    for (let fx = 72; fx < 150; fx += 10) {
+      if (fx === 102 || fx === 132) continue; // broken gaps
+      px(ctx, fx, 75 + ((fx % 20 === 0) ? 2 : 0), 3, 12, '#78350F');
+    }
+    px(ctx, 72, 80, 76, 2, '#57534E');
+
+    // Drifting grey ash particles
+    for (let i = 0; i < 7; i++) {
+      const ax = (i * 37 + time * 10) % RPG_W;
+      const ay = (18 + i * 11 + Math.sin(time * 2 + i) * 6) % 84;
+      px(ctx, ax, ay, 2, 2, '#CBD5E1');
+    }
+  } else if (mode === 'city_skyscrapers') {
+    // DESTROYED CITY 3: Shattered broken skyscrapers, exposed steel rebar & glowing embers
+    const towers = [
+      { x: 6, w: 34, h: 74, col: '#1E293B', broken: 'right' },
+      { x: 46, w: 30, h: 56, col: '#27272A', broken: 'left' },
+      { x: 84, w: 38, h: 80, col: '#0F172A', broken: 'top' },
+      { x: 132, w: 32, h: 62, col: '#1F2937', broken: 'right' },
+      { x: 170, w: 42, h: 78, col: '#18181B', broken: 'left' },
+      { x: 216, w: 24, h: 54, col: '#27272A', broken: 'top' },
+    ];
+    for (const tw of towers) {
+      const topY = 86 - tw.h;
+      px(ctx, tw.x, topY + 8, tw.w, tw.h - 8, tw.col);
+      if (tw.broken === 'right') {
+        px(ctx, tw.x, topY, Math.floor(tw.w * 0.55), 10, tw.col);
+        px(ctx, tw.x + Math.floor(tw.w * 0.55), topY + 2, 1, 7, '#71717A'); // rebar!
+        px(ctx, tw.x + Math.floor(tw.w * 0.72), topY + 4, 1, 5, '#94A3B8');
+      } else if (tw.broken === 'left') {
+        px(ctx, tw.x + Math.floor(tw.w * 0.4), topY, Math.floor(tw.w * 0.6), 10, tw.col);
+        px(ctx, tw.x + 6, topY + 3, 1, 6, '#71717A');
+      } else {
+        px(ctx, tw.x + 4, topY, tw.w - 10, 10, tw.col);
+      }
+      // Broken dark & orange glowing windows
+      for (let wy = topY + 14; wy < 82; wy += 9) {
+        for (let wx = tw.x + 4; wx < tw.x + tw.w - 5; wx += 7) {
+          const isCrack = (wx + wy) % 5 === 0;
+          px(ctx, wx, wy, 4, 5, isCrack ? '#EF4444' : '#09090B');
+        }
+      }
+    }
+    // Red smoke & rising fire embers
+    for (let i = 0; i < 8; i++) {
+      const ex = (i * 31 + time * 14) % RPG_W;
+      const ey = 84 - ((time * 18 + i * 19) % 68);
+      px(ctx, ex, ey, 2, 2, i % 2 === 0 ? '#F97316' : '#FACC15');
+    }
+  } else if (mode === 'city_freeway') {
+    // DESTROYED CITY 4: Collapsed elevated highway overpass & messy cracked rubble road
+    // Distant skyline haze
+    for (let x = 0; x < RPG_W; x += 32) {
+      const h = 22 + ((x * 5) % 18);
+      px(ctx, x, 86 - h, 26, h, '#292524');
+    }
+    // Broken Left Highway Bridge Deck snapping in mid-air!
+    px(ctx, 22, 46, 12, 40, '#44403C'); // bridge support pillar L
+    px(ctx, 0, 38, 92, 10, '#57534E');
+    px(ctx, 0, 36, 90, 2, '#A8A29E'); // concrete guardrail
+    // Dangling broken steel rebar rods from snapped edge
+    px(ctx, 92, 40, 8, 2, '#27272A');
+    px(ctx, 92, 44, 11, 2, '#18181B');
+    px(ctx, 92, 47, 6, 3, '#44403C');
+
+    // Tilted Right Highway Bridge Deck collapsed downward!
+    px(ctx, 198, 48, 12, 38, '#44403C'); // pillar R
+    px(ctx, 152, 44, 88, 10, '#57534E');
+    px(ctx, 154, 42, 86, 2, '#A8A29E');
+    px(ctx, 142, 46, 10, 2, '#27272A');
+    px(ctx, 145, 50, 7, 2, '#18181B');
+
+    // Rubble pile & tilted STOP sign on ground
+    px(ctx, 100, 78, 36, 10, '#44403C');
+    px(ctx, 108, 72, 20, 7, '#78716C');
+    px(ctx, 114, 68, 8, 5, '#A8A29E');
+    // Crooked red stop sign
+    px(ctx, 166, 60, 2, 26, '#71717A');
+    px(ctx, 163, 54, 8, 7, '#DC2626');
+    px(ctx, 165, 57, 4, 1, '#FFFFFF');
+  } else if (mode === 'city_neon_ruin') {
+    // DESTROYED CITY 5: Shattered cyber-ruin city, tilted utility poles, sparking wires & neon puddles
+    for (let x = 0; x < RPG_W; x += 30) {
+      const h = 34 + ((x * 9) % 30);
+      px(ctx, x, 86 - h, 24, h, '#0F172A');
+      px(ctx, x + 4, 86 - h + 8, 4, 4, '#38BDF8');
+      px(ctx, x + 14, 86 - h + 16, 4, 4, '#EC4899');
+    }
+    // Tilted utility pole & snapped cables
+    px(ctx, 36, 26, 3, 60, '#334155');
+    px(ctx, 26, 34, 22, 2, '#475569');
+    px(ctx, 198, 22, 3, 64, '#334155');
+    px(ctx, 188, 30, 22, 2, '#475569');
+    // Broken sagging power line curve
+    ctx.strokeStyle = '#09090B';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(46, 34);
+    ctx.quadraticCurveTo(96, 56, 130, 44);
+    ctx.stroke();
+    if (Math.sin(time * 22) > 0.35) {
+      px(ctx, 129, 43, 3, 3, '#22D3EE');
+      px(ctx, 130, 46, 2, 2, '#FFFFFF');
+    }
+    // Flickering broken neon signs on ruined buildings
+    const flickA = Math.sin(time * 14) > -0.4;
+    px(ctx, 74, 48, 20, 12, '#09090B');
+    if (flickA) {
+      ctx.strokeStyle = '#EC4899';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(75, 49, 18, 10);
+      px(ctx, 80, 52, 8, 4, '#F472B6');
+    }
+    px(ctx, 148, 52, 18, 10, '#09090B');
+    if (Math.cos(time * 10) > -0.3) {
+      ctx.strokeStyle = '#22D3EE';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(149, 53, 16, 8);
+      px(ctx, 153, 55, 8, 4, '#67E8F9');
+    }
+
+    // Wet ruined neon road + glowing puddle reflections!
+    px(ctx, 0, 86, RPG_W, 4, groundTop);
+    px(ctx, 0, 90, RPG_W, RPG_H - 90, groundBottom);
+    px(ctx, 48, 100, 34, 4, '#EC489966');
+    px(ctx, 136, 108, 42, 4, '#22D3EE66');
+    px(ctx, 0, 126, RPG_W, 10, '#00000044');
+    return;
+  } else if (mode === 'savana' || stage.theme === 'meadow') {
     px(ctx, 186, 12, 18, 18, '#FEF08A');
     px(ctx, 189, 15, 12, 12, '#FFFFFF');
     const c1 = ((time * 4) % (RPG_W + 40)) - 20;
@@ -201,16 +459,16 @@ export function drawStageBackground(ctx: CanvasRenderingContext2D, stage: BossSt
     }
   }
 
-  px(ctx, 0, 86, RPG_W, 4, stage.groundTop);
-  px(ctx, 0, 90, RPG_W, RPG_H - 90, stage.groundBottom);
+  px(ctx, 0, 86, RPG_W, 4, groundTop);
+  px(ctx, 0, 90, RPG_W, RPG_H - 90, groundBottom);
   for (let gx = 0; gx < RPG_W; gx += 16) {
-    px(ctx, gx, 90, 8, 5, stage.groundTop);
+    px(ctx, gx, 90, 8, 5, groundTop);
     px(ctx, gx + 8, 95, 8, 4, '#00000022');
   }
   px(ctx, 0, 126, RPG_W, 10, '#00000033');
 }
 
-// Dramatic anime-style Aura renderers inspired by user references
+// Dramatic Dragon Ball Super Saiyan / God Blue / Rosé Aura renderers!
 export function drawRiderAura(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -224,11 +482,23 @@ export function drawRiderAura(
   const footY = Math.round(y + 34);
 
   if (aura.id === 'aura-yellow') {
-    // Super Golden Flash Flame + Cyan Lightning (back flame spires + front sparks!)
+    // Super Golden Flash Flame + Glowing Ground Foot Aura Ring + Cyan Lightning!
     if (layer === 'back') {
       const sway = Math.sin(time * 24) * 2.5;
-      // Outer blazing flame aura spikes
+      // Rich multi-layer glowing aura spot under the Rider's feet
+      ctx.globalAlpha = 0.48;
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.ellipse(cx, footY + 1, 30 + Math.sin(time * 18) * 3, 5.8, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.globalAlpha = 0.72;
+      ctx.fillStyle = '#FEF08A';
+      ctx.beginPath();
+      ctx.ellipse(cx, footY + 1, 18 + Math.cos(time * 22) * 2, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer blazing flame aura spikes
+      ctx.globalAlpha = 0.76;
       ctx.fillStyle = '#FACC15';
       ctx.beginPath();
       ctx.moveTo(cx - 24, footY);
@@ -246,7 +516,7 @@ export function drawRiderAura(
       ctx.fill();
 
       // Inner incandescent yellow-white flame core
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = 0.88;
       ctx.fillStyle = '#FEF08A';
       ctx.beginPath();
       ctx.moveTo(cx - 16, footY);
@@ -260,13 +530,21 @@ export function drawRiderAura(
       ctx.fill();
 
       // Rising vertical speed streaks
-      for (let i = 0; i < 6; i++) {
-        const sx = cx - 18 + i * 7;
+      for (let i = 0; i < 7; i++) {
+        const sx = cx - 20 + i * 6.5;
         const sy = footY - ((time * 88 + i * 17) % 52);
         px(ctx, sx, sy, 2, 10, i % 2 === 0 ? '#FFFFFF' : '#FEF08A');
       }
     } else {
-      // Crackling Cyan-White Lightning Bolts jumping in front!
+      // Glowing front under-feet energy ring
+      ctx.globalAlpha = 0.62;
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(cx, footY + 1, 25 + Math.sin(time * 20) * 2.5, 4.2, 0, 0.1, Math.PI - 0.1);
+      ctx.stroke();
+
+      // Crackling Cyan-White Lightning Bolts in front
       if (Math.sin(time * 29) > -0.25) {
         const bx = cx + Math.sin(time * 43) * 14;
         const by = y - 14 + ((Math.floor(time * 18) * 13) % 24);
@@ -283,103 +561,38 @@ export function drawRiderAura(
         ctx.stroke();
       }
     }
-  } else if (aura.id === 'aura-green') {
-    // Swirling Emerald/Mint Crescent Wind Ribbons
-    for (let i = 0; i < 3; i++) {
-      const showFront = i % 2 === 0;
-      if ((layer === 'front') !== showFront) continue;
-      const phase = time * (4.8 + i * 0.7) + i * 2.1;
-      const ry = footY - 12 - i * 14;
-      const rx = 20 + i * 4;
-      ctx.globalAlpha = 0.85;
-      ctx.strokeStyle = i === 1 ? '#10B981' : '#A7F3D0';
-      ctx.lineWidth = 3 - i * 0.4;
-      ctx.beginPath();
-      const startA = phase;
-      ctx.ellipse(cx, ry, rx, 7, -0.14, startA, startA + Math.PI * 1.1);
-      ctx.stroke();
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.ellipse(cx, ry, rx, 7, -0.14, startA + 0.15, startA + Math.PI * 0.8);
-      ctx.stroke();
-    }
-    if (layer === 'back') {
-      ctx.globalAlpha = 0.25;
-      px(ctx, cx - 18, y - 16, 36, 52, '#10B981');
-    }
-  } else if (aura.id === 'aura-purple') {
-    // Swirling Violet/Magenta Void Plasma Flame Bands
-    for (let i = 0; i < 4; i++) {
-      const isFront = i === 1 || i === 3;
-      if ((layer === 'front') !== isFront) continue;
-      const phase = time * (5.2 + i * 0.4) + i * 1.6;
-      const ry = footY - 8 - i * 12;
-      const rx = 18 + Math.sin(phase) * 4 + (i % 2) * 5;
-      ctx.globalAlpha = 0.82;
-      ctx.strokeStyle = i % 2 === 0 ? '#9333EA' : '#E879F9';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.ellipse(cx, ry, rx, 6.5, 0.1 * (i % 2 === 0 ? 1 : -1), phase, phase + Math.PI * 1.25);
-      ctx.stroke();
-      ctx.strokeStyle = '#FAF5FF';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.ellipse(cx, ry, rx - 1, 5, 0.1 * (i % 2 === 0 ? 1 : -1), phase + 0.2, phase + Math.PI * 0.9);
-      ctx.stroke();
-    }
-    if (layer === 'back') {
-      ctx.globalAlpha = 0.28 + Math.sin(time * 9) * 0.08;
-      px(ctx, cx - 16, y - 18, 32, 54, '#A855F7');
-    }
-  } else if (aura.id === 'aura-red') {
-    // Crimson Tempest Vortex + Purple-White Electric Lightning Arcs
-    if (layer === 'back') {
-      ctx.globalAlpha = 0.34;
-      px(ctx, cx - 22, y - 20, 44, 56, '#991B1B');
-      for (let i = 0; i < 3; i++) {
-        const ang = time * 6.5 + i * 2.1;
-        ctx.globalAlpha = 0.88;
-        ctx.strokeStyle = i === 0 ? '#EF4444' : '#FB7185';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.arc(cx, y + 10, 22 + i * 3, ang, ang + Math.PI * 0.85);
-        ctx.stroke();
-      }
-    } else {
-      for (let b = 0; b < 2; b++) {
-        if (Math.sin(time * 24 + b * 2.4) > -0.2) {
-          const sx = cx + (b === 0 ? -18 : 16) + Math.sin(time * 35 + b) * 4;
-          const sy = y - 12 + b * 10;
-          ctx.strokeStyle = '#C4B5FD';
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(sx + (b === 0 ? 10 : -10), sy + 9);
-          ctx.lineTo(sx + (b === 0 ? -3 : 4), sy + 18);
-          ctx.lineTo(sx + (b === 0 ? 12 : -12), sy + 28);
-          ctx.stroke();
-          ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        }
-      }
-    }
   } else {
-    // Generic Goku-style Super Saiyan / Ultra Instinct multi-layer flame spires (blue, silver, rose, orange, cyan, void)
+    // Dragon Ball Super Saiyan / God Blue / Rosé Flame Spires (unified across all colored & dark-core auras!)
     const sway = Math.sin(time * 26) * 2.8;
-    const isSilver = aura.id === 'aura-silver';
-    const isVoid = aura.id === 'aura-void';
+    const isSilver = aura.id === 'aura-silver' || aura.id === 'aura-ssj-gold-white';
+    const isDarkCore =
+      aura.id === 'aura-void' ||
+      aura.auraStyle === 'dark_core_saiyan' ||
+      aura.primaryColor === '#09090B' ||
+      aura.primaryColor === '#18181B' ||
+      aura.primaryColor === '#1C1917' ||
+      aura.secondaryColor === '#09090B' ||
+      aura.secondaryColor === '#18181B';
+    const ringCol =
+      aura.primaryColor === '#09090B' || aura.primaryColor === '#18181B' || aura.primaryColor === '#1C1917'
+        ? aura.secondaryColor
+        : aura.primaryColor;
+
     if (layer === 'back') {
-      // Base energy ground glow ring
-      ctx.globalAlpha = 0.45;
-      ctx.fillStyle = isVoid ? aura.secondaryColor : aura.primaryColor;
+      // Rich multi-layer glowing under-feet aura spot beneath Rider's feet
+      ctx.globalAlpha = 0.48;
+      ctx.fillStyle = ringCol;
       ctx.beginPath();
-      ctx.ellipse(cx, footY + 1, 28 + Math.sin(time * 18) * 3, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, footY + 1, 30 + Math.sin(time * 18) * 3, 5.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = isDarkCore ? aura.lightningColor : aura.secondaryColor;
+      ctx.beginPath();
+      ctx.ellipse(cx, footY + 1, 18 + Math.cos(time * 22) * 2, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Outer roaring jagged ki flame crown
-      ctx.globalAlpha = isVoid ? 0.88 : 0.76;
+      // Outer roaring jagged Dragon Ball ki flame crown
+      ctx.globalAlpha = isDarkCore ? 0.9 : 0.78;
       ctx.fillStyle = aura.primaryColor;
       ctx.beginPath();
       ctx.moveTo(cx - 26, footY);
@@ -398,14 +611,14 @@ export function drawRiderAura(
       ctx.closePath();
       ctx.fill();
 
-      if (isVoid) {
-        ctx.strokeStyle = '#FACC15';
+      if (isDarkCore) {
+        ctx.strokeStyle = ringCol === aura.primaryColor ? aura.lightningColor : ringCol;
         ctx.lineWidth = 1.6;
         ctx.stroke();
       }
 
-      // Inner blazing core
-      ctx.globalAlpha = isSilver ? 0.92 : 0.84;
+      // Inner blazing Super Saiyan flame core
+      ctx.globalAlpha = isSilver ? 0.92 : 0.86;
       ctx.fillStyle = aura.secondaryColor;
       ctx.beginPath();
       ctx.moveTo(cx - 17, footY);
@@ -418,15 +631,28 @@ export function drawRiderAura(
       ctx.closePath();
       ctx.fill();
 
-      // Rising vertical ki energy streaks
+      if (isDarkCore) {
+        ctx.strokeStyle = aura.lightningColor;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // Rising vertical Dragon Ball ki speed streaks
       for (let i = 0; i < 8; i++) {
         const sx = cx - 22 + i * 6.5 + Math.sin(time * 12 + i) * 2;
         const sy = footY - ((time * (90 + (i % 3) * 18) + i * 19) % 58);
-        px(ctx, sx, sy, isSilver ? 1.5 : 2, isSilver ? 12 : 9, i % 2 === 0 ? '#FFFFFF' : aura.secondaryColor);
+        px(
+          ctx,
+          sx,
+          sy,
+          isSilver ? 1.5 : 2,
+          isSilver ? 12 : 9,
+          i % 2 === 0 ? '#FFFFFF' : isDarkCore ? aura.lightningColor : aura.secondaryColor
+        );
       }
     } else {
-      // Shimmering floating particles / Ultra Instinct specks
-      for (let p = 0; p < (isSilver ? 7 : 4); p++) {
+      // Shimmering floating ki specks & Ultra Instinct motes
+      for (let p = 0; p < (isSilver ? 7 : 5); p++) {
         const ang = time * 4 + p * 1.4;
         const pxX = cx + Math.sin(ang) * (18 + (p % 2) * 7);
         const pxY = footY - ((time * 42 + p * 13) % 58);
@@ -593,6 +819,86 @@ function drawShieldPixel(
     px(ctx, gx - 2, gy - 2, 2, 2, pulse ? '#FFFFFF' : emb);
     px(ctx, gx + 1, gy - 2, 2, 2, pulse ? '#FFFFFF' : emb);
     px(ctx, gx - 2, gy + 2, 4, 2, '#09090B');
+  } else if (shield.shape === 'round_orb') {
+    // Rounded Cosmic / Halo Disc Shield with orbiting energy satellites!
+    ctx.save();
+    ctx.fillStyle = trim;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pri;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 5.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pulse ? '#FFFFFF' : emb;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    for (let s = 0; s < 3; s++) {
+      const a = time * 5.2 + (Math.PI * 2 * s) / 3;
+      px(ctx, gx + Math.round(Math.cos(a) * 6.5) - 1, gy + Math.round(Math.sin(a) * 6.5) - 1, 2, 2, s === 0 ? '#FFFFFF' : emb);
+    }
+    ctx.restore();
+  } else if (shield.shape === 'round_buckler') {
+    // Rounded Rotating Clockwork / Sun Roundel Shield!
+    ctx.save();
+    ctx.fillStyle = trim;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 7.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pri;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 5.4, 0, Math.PI * 2);
+    ctx.fill();
+    for (let k = 0; k < 4; k++) {
+      const a = time * 6.4 + (Math.PI * k) / 2;
+      ctx.strokeStyle = k % 2 === 0 ? emb : '#FFFFFF';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx + Math.cos(a) * 5.2, gy + Math.sin(a) * 5.2);
+      ctx.stroke();
+    }
+    px(ctx, gx - 1, gy - 1, 2, 2, pulse ? '#FFFFFF' : trim);
+    ctx.restore();
+  } else if (shield.shape === 'huge_fortress') {
+    // Huge Towering Citadel Wall Shield with battlements & vertical plasma sweep!
+    px(ctx, gx - 8, gy - 13, 4, 3, trim);
+    px(ctx, gx - 2, gy - 14, 4, 4, trim);
+    px(ctx, gx + 4, gy - 13, 4, 3, trim);
+    px(ctx, gx - 8, gy - 11, 16, 23, trim);
+    px(ctx, gx - 7, gy - 10, 14, 21, pri);
+    px(ctx, gx - 1, gy - 8, 2, 16, emb);
+    px(ctx, gx - 4, gy - 3, 8, 2, emb);
+    px(ctx, gx - 6, gy - 9 + ((Math.floor(time * 16)) % 18), 12, 2, '#FFFFFF99');
+  } else if (shield.shape === 'huge_titan') {
+    // Huge Winged Titan Bastion Greatshield with glowing piston vents!
+    const vent = pulse ? 1 : 0;
+    px(ctx, gx - 10, gy - 8, 3, 15, emb);
+    px(ctx, gx + 7, gy - 8, 3, 15, emb);
+    px(ctx, gx - 8, gy - 12, 16, 24, trim);
+    px(ctx, gx - 7, gy - 11, 14, 22, pri);
+    px(ctx, gx - 3, gy - 5, 6, 9, '#09090B');
+    px(ctx, gx - 2, gy - 4, 4, 7, pulse ? '#FFFFFF' : emb);
+    px(ctx, gx - 6 - vent, gy - 10, 2, 3, '#FFFFFF');
+    px(ctx, gx + 4 + vent, gy - 10, 2, 3, '#FFFFFF');
+  } else if (shield.shape === 'hand_gauntlet') {
+    // Compact Forearm Tonfa / Wrist-Blade Guard with animated sliding spark!
+    px(ctx, gx - 5, gy - 4, 10, 8, trim);
+    px(ctx, gx - 4, gy - 3, 8, 6, pri);
+    px(ctx, gx + 2, gy - 6, 3, 12, trim);
+    px(ctx, gx + 4, gy - 5, 2, 10, pulse ? '#FFFFFF' : emb);
+    const slideY = -4 + (Math.floor(time * 16) % 9);
+    px(ctx, gx + 3, gy + slideY, 3, 2, '#FFFFFF');
+  } else if (shield.shape === 'hand_claw') {
+    // Compact Forearm Fist-Claw Ward with snap-extending laser claws!
+    const ext = Math.round(Math.sin(time * 10) * 1.5 + 1.5);
+    px(ctx, gx - 5, gy - 4, 8, 9, trim);
+    px(ctx, gx - 4, gy - 3, 6, 7, pri);
+    px(ctx, gx - 2, gy - 1, 2, 3, pulse ? '#FFFFFF' : emb);
+    px(ctx, gx + 3, gy - 4, 4 + ext, 2, emb);
+    px(ctx, gx + 3, gy - 1, 5 + ext, 2, '#FFFFFF');
+    px(ctx, gx + 3, gy + 2, 4 + ext, 2, emb);
   } else {
     // Animated Kite shield with diagonal glint sweep
     px(ctx, gx - 6, gy - 8, 12, 11, trim);
@@ -739,48 +1045,55 @@ function drawBladeFlameAura(
   primaryCol: string,
   accentCol: string,
   time: number,
-  intensity = 1
+  intensity = 1,
+  slowBurn = false
 ) {
   const len = Math.max(10, tipX - startX);
-  const count = 8;
+  const count = slowBurn ? 7 : 8;
+  const speed = slowBurn ? 0.52 : 1.65;
   ctx.save();
   for (let i = 0; i < count; i++) {
-    const prog = (i / count + (time * 1.65) % (1 / count)) % 1;
+    const prog = (i / count + (time * speed) % (1 / count)) % 1;
     const fx = startX + prog * len * 0.94;
     const taper = prog > 0.72 ? Math.max(0.2, 1 - (prog - 0.72) / 0.28) : 1;
     const side = i % 2 === 0 ? -1 : 1;
     const edgeY = side * (halfW * taper + 0.5);
-    const wave = Math.sin(time * 16 + i * 1.9) * 1.4;
-    const flameLen = (5.5 + (i % 3) * 2.2) * intensity;
-    const flameOut = (2.6 + (i % 2) * 1.8) * intensity;
+    const wave = Math.sin(time * (slowBurn ? 5.5 : 16) + i * 1.9) * (slowBurn ? 1.8 : 1.4);
+    const flameLen = (slowBurn ? 6.5 : 5.5) + (i % 3) * 2.2;
+    const flameOut = ((slowBurn ? 3.2 : 2.6) + (i % 2) * 1.8) * intensity;
 
-    // Outer colored flame tongue streaming diagonally toward the sharp tip (+x)!
-    ctx.globalAlpha = 0.72 * (1 - prog * 0.25);
+    // Outer colored flame tongue streaming slowly toward the tip (+x)!
+    ctx.globalAlpha = (slowBurn ? 0.68 : 0.72) * (1 - prog * 0.25);
     drawPoly(
       ctx,
       [
         [fx - 1.5, edgeY],
-        [fx + flameLen, edgeY + side * flameOut + wave * 0.45],
-        [fx + flameLen * 0.55, edgeY + side * 0.4],
+        [fx + flameLen * intensity, edgeY + side * flameOut + wave * 0.45],
+        [fx + flameLen * intensity * 0.55, edgeY + side * 0.4],
       ],
       i % 2 === 0 ? primaryCol : accentCol
     );
 
     // Bright inner core wisp
-    ctx.globalAlpha = 0.9;
+    ctx.globalAlpha = 0.88;
     drawPoly(
       ctx,
       [
         [fx, edgeY],
-        [fx + flameLen * 0.62, edgeY + side * (flameOut * 0.55) + wave * 0.25],
-        [fx + flameLen * 0.35, edgeY],
+        [fx + flameLen * intensity * 0.6, edgeY + side * (flameOut * 0.55) + wave * 0.25],
+        [fx + flameLen * intensity * 0.35, edgeY],
       ],
-      '#FFFFFF'
+      slowBurn ? '#FEF08A' : '#FFFFFF'
     );
+
+    if (slowBurn && i % 2 === 0) {
+      const emberDist = ((time * 9 + i * 3.1) % 8) * side;
+      px(ctx, fx + 2, edgeY + emberDist, 1.5, 1.5, '#FACC15');
+    }
   }
 
   // Glowing tip flame crown streaming off the tip!
-  const tipFlick = Math.sin(time * 20) * 1.1;
+  const tipFlick = Math.sin(time * (slowBurn ? 6.5 : 20)) * 1.1;
   ctx.globalAlpha = 0.75;
   drawPoly(
     ctx,
@@ -801,6 +1114,179 @@ function drawBladeFlameAura(
     ],
     '#FFFFFF'
   );
+  ctx.restore();
+}
+
+// Crackling Cursed-Eye style lightning aura snapping along a blade!
+function drawBladeLightningAura(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  tipX: number,
+  halfW: number,
+  primaryCol: string,
+  accentCol: string,
+  time: number
+) {
+  ctx.save();
+  const bolts = 2;
+  for (let b = 0; b < bolts; b++) {
+    const seed = Math.floor(time * (14 + b * 6)) + b * 19;
+    const len = tipX - startX;
+    const pts: [number, number][] = [[startX + 1, b === 0 ? -halfW * 0.7 : halfW * 0.7]];
+    for (let s = 1; s <= 4; s++) {
+      const pxPos = startX + (len * s) / 4.3;
+      const pyPos = Math.sin(seed * 3.1 + s * 2.4 + b) * (halfW + 3.2);
+      pts.push([pxPos, pyPos]);
+    }
+    pts.push([tipX + 2, Math.cos(seed * 2.2) * 2.5]);
+
+    ctx.strokeStyle = b === 0 ? primaryCol : accentCol;
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBladeAuraEffect(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  tipX: number,
+  halfW: number,
+  mode: 'slow_fire' | 'cursed_lightning' | 'both' | 'none' | undefined,
+  lCol: string,
+  rCol: string,
+  time: number,
+  intensity = 0.95
+) {
+  if (!mode || mode === 'none') return;
+  if (mode === 'slow_fire' || mode === 'both') {
+    drawBladeFlameAura(ctx, startX, tipX, halfW, lCol, rCol, time, intensity, true);
+  }
+  if (mode === 'cursed_lightning' || mode === 'both') {
+    drawBladeLightningAura(ctx, startX, tipX, halfW, lCol, rCol, time);
+  }
+}
+
+// Lazy browser sprite-sheet image & tint cache for itch.io pixel swords!
+const _itchImgCache: Record<string, HTMLImageElement> = {};
+const _itchTintCache: Record<string, HTMLCanvasElement> = {};
+
+function getItchSpriteImg(src: string): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  let img = _itchImgCache[src];
+  if (!img) {
+    img = new Image();
+    img.src = src;
+    _itchImgCache[src] = img;
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+function getTintedItchSheet(
+  img: HTMLImageElement,
+  src: string,
+  tintHex: string
+): CanvasImageSource {
+  if (typeof document === 'undefined') return img;
+  const key = `${src}__${tintHex}`;
+  if (_itchTintCache[key]) return _itchTintCache[key];
+
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const cctx = c.getContext('2d');
+  if (!cctx) return img;
+  cctx.drawImage(img, 0, 0);
+  const id = cctx.getImageData(0, 0, c.width, c.height);
+  const data = id.data;
+  const tr = parseInt(tintHex.slice(1, 3), 16) || 255;
+  const tg = parseInt(tintHex.slice(3, 5), 16) || 255;
+  const tb = parseInt(tintHex.slice(5, 7), 16) || 255;
+
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 20) continue;
+    const lum = (data[i] + data[i + 1] + data[i + 2]) / 3;
+    if (lum < 38 || lum > 240) continue; // Keep crisp black outlines & bright specular gleams intact!
+    const norm = Math.min(1.25, lum / 170);
+    data[i] = Math.min(255, Math.round(tr * norm));
+    data[i + 1] = Math.min(255, Math.round(tg * norm));
+    data[i + 2] = Math.min(255, Math.round(tb * norm));
+  }
+  cctx.putImageData(id, 0, 0);
+  _itchTintCache[key] = c;
+  return c;
+}
+
+function drawItchSwordSprite(
+  ctx: CanvasRenderingContext2D,
+  weapon: RiderWeapon,
+  time: number,
+  options: { scale?: number } = {}
+) {
+  const sheet = weapon.spriteSheet;
+  if (!sheet) return;
+  const sc = options.scale ?? 1;
+  ctx.save();
+  if (sc !== 1) ctx.scale(sc, sc);
+
+  const lCol = weapon.bladeLeftColor || '#FACC15';
+  const rCol = weapon.bladeRightColor || '#FFFFFF';
+  const tipX = weapon.isTwoHanded ? 39 : 34;
+  const auraMode = weapon.bladeAura || 'slow_fire';
+
+  // Render slow-burning fire aura behind sprite
+  if (auraMode === 'slow_fire' || auraMode === 'both') {
+    drawBladeFlameAura(ctx, 6, tipX, 4.2, lCol, rCol, time, weapon.isTwoHanded ? 1.05 : 0.9, true);
+  }
+
+  const img = getItchSpriteImg(sheet.src);
+  if (img) {
+    const source: CanvasImageSource = sheet.tint
+      ? getTintedItchSheet(img, sheet.src, sheet.tint)
+      : img;
+    const frameIdx = sheet.frames ? Math.floor(time * 14) % sheet.frames : sheet.col;
+    const sx = (frameIdx % sheet.cols) * sheet.cellW;
+    const sy = sheet.row * sheet.cellH;
+    const is64 = sheet.cellW >= 64;
+    const spScale = is64 ? (weapon.isTwoHanded ? 0.58 : 0.53) : weapon.isTwoHanded ? 1.02 : 0.9;
+    const handlePx = is64 ? 10 : 25.5;
+    const floatBob = sheet.frames ? 0 : Math.sin(time * 5.2) * 0.6;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(0, floatBob);
+    ctx.rotate(sheet.angleOffset);
+    const drawW = sheet.cellW * spScale;
+    const drawH = sheet.cellH * spScale;
+    const off = -handlePx * spScale;
+    ctx.drawImage(source, sx, sy, sheet.cellW, sheet.cellH, off, off, drawW, drawH);
+    ctx.restore();
+
+    // Animated diagonal glint sweep on single-cell Swordtember sprites so ALL itch.io swords are animated!
+    if (!sheet.frames) {
+      const sweep = (time * 0.95) % 1.4;
+      if (sweep < 1) {
+        const gx = 7 + sweep * (tipX - 8);
+        ctx.globalAlpha = 0.85;
+        px(ctx, gx, -3, 2, 6, '#FFFFFF');
+      }
+    }
+  } else {
+    // Crisp fallback before sprite image finishes decoding
+    drawPoly(ctx, [[0, -3], [tipX - 7, -2.5], [tipX, 0], [tipX - 7, 2.5], [0, 3]], lCol, '#09090B', 1);
+  }
+
+  // Crackling Cursed-Eye lightning arcs snapping across the front of the sword!
+  if (auraMode === 'cursed_lightning' || auraMode === 'both') {
+    drawBladeLightningAura(ctx, 5, tipX, 4.4, lCol, rCol, time);
+  }
   ctx.restore();
 }
 
@@ -1034,9 +1520,26 @@ function drawCrispSwordCore(
   const tipX = variant === 'rapier' ? 37 : is2H ? 41 : 36;
   const colored = isColoredBlade(weapon) && variant !== 'eclipse_classic';
 
-  // Tip-directed animated flame aura on ALL colored non-grey blades!
-  if (colored) {
-    drawBladeFlameAura(ctx, 7, tipX, halfW, lCol, rCol, time, is2H ? 1.05 : 0.85);
+  // Blade Aura FX (supports slow_fire, cursed_lightning, both, or themed aura for all colored blades!)
+  const resolvedBladeAura =
+    weapon.bladeAura && weapon.bladeAura !== 'none'
+      ? weapon.bladeAura
+      : colored
+      ? weapon.id.includes('eclipse') ||
+        weapon.id.includes('omega') ||
+        weapon.id.includes('void') ||
+        weapon.id.includes('shadow')
+        ? 'both'
+        : weapon.id.includes('volt') ||
+          weapon.id.includes('thunder') ||
+          weapon.id.includes('lightning') ||
+          weapon.id.includes('storm') ||
+          weapon.id.includes('cyber')
+        ? 'cursed_lightning'
+        : 'slow_fire'
+      : 'none';
+  if (resolvedBladeAura !== 'none') {
+    drawBladeAuraEffect(ctx, 7, tipX, halfW, resolvedBladeAura, lCol, rCol, time, is2H ? 1.05 : 0.88);
   }
 
   // Hilt & pommel
@@ -1790,7 +2293,10 @@ export function drawRiderSprite(
     style === 'cyber_mech' ||
     style === 'angel_seraph' ||
     style === 'pharaoh_sun' ||
-    style === 'frost_lich';
+    style === 'frost_lich' ||
+    style === 'superior_four_horn' ||
+    style === 'dragon_wings' ||
+    style === 'angel_wings';
 
   // Ground shadow widens as hero collapses
   px(ctx, x - 14 - dp * 8, baseY + 34, 30 + dp * 16, 5, 'rgba(0,0,0,0.38)');
@@ -1830,7 +2336,86 @@ export function drawRiderSprite(
   // Flowing scarf / wings / fantasy cape behind armor
   const w1 = Math.round(Math.sin(time * 10) * 2);
   const w2 = Math.round(Math.cos(time * 10) * 2.5);
-  if (style === 'bat_wing' || style === 'angel_seraph' || style === 'dragon_knight') {
+  if (style === 'dragon_wings') {
+    // Epic wide spiked membrane Dragon Wings with bone claws & flapping wave!
+    const wCol = flashWhite ? '#FFFFFF' : skin.wingsColor || shade;
+    const boneCol = flashWhite ? '#FFFFFF' : skin.hornColor || trim;
+    const wb = Math.round(Math.sin(time * 7.2) * 3.5);
+    // Left wing
+    drawPoly(
+      ctx,
+      [
+        [x - 8, y + 4],
+        [x - 24, y - 16 + wb],
+        [x - 42, y - 10 + wb * 1.2],
+        [x - 36, y + 6 + wb * 0.8],
+        [x - 40, y + 18 + wb * 0.5],
+        [x - 24, y + 14],
+        [x - 10, y + 14],
+      ],
+      wCol,
+      dark,
+      1
+    );
+    drawPoly(ctx, [[x - 8, y + 4], [x - 24, y - 16 + wb], [x - 21, y - 13 + wb], [x - 9, y + 7]], boneCol);
+    drawPoly(ctx, [[x - 24, y - 16 + wb], [x - 42, y - 10 + wb * 1.2], [x - 36, y - 7 + wb]], boneCol);
+    px(ctx, x - 28, y - 2 + wb * 0.6, 5, 3, hi);
+    // Right wing
+    drawPoly(
+      ctx,
+      [
+        [x + 8, y + 4],
+        [x + 24, y - 16 + wb],
+        [x + 42, y - 10 + wb * 1.2],
+        [x + 36, y + 6 + wb * 0.8],
+        [x + 40, y + 18 + wb * 0.5],
+        [x + 24, y + 14],
+        [x + 10, y + 14],
+      ],
+      wCol,
+      dark,
+      1
+    );
+    drawPoly(ctx, [[x + 8, y + 4], [x + 24, y - 16 + wb], [x + 21, y - 13 + wb], [x + 9, y + 7]], boneCol);
+    drawPoly(ctx, [[x + 24, y - 16 + wb], [x + 42, y - 10 + wb * 1.2], [x + 36, y - 7 + wb]], boneCol);
+    px(ctx, x + 23, y - 2 + wb * 0.6, 5, 3, hi);
+  } else if (style === 'angel_wings') {
+    // Luminous multi-tier feathered Angelic Seraph Pinions + floating halo!
+    const wCol = flashWhite ? '#FFFFFF' : skin.wingsColor || '#FFFFFF';
+    const tipCol = flashWhite ? '#FFFFFF' : p.armorHighlight;
+    const wb = Math.round(Math.sin(time * 5.8) * 3);
+    // Back upper feathers (left & right)
+    for (const side of [-1, 1]) {
+      drawPoly(
+        ctx,
+        [
+          [x + side * 8, y + 2],
+          [x + side * 26, y - 18 + wb],
+          [x + side * 41, y - 14 + wb * 1.2],
+          [x + side * 36, y - 2 + wb],
+          [x + side * 40, y + 8 + wb * 0.8],
+          [x + side * 28, y + 12 + wb * 0.5],
+          [x + side * 32, y + 20 + wb * 0.4],
+          [x + side * 14, y + 16],
+        ],
+        wCol,
+        shade,
+        0.9
+      );
+      // Inner feather highlight plumes
+      px(ctx, x + side * 22 - (side < 0 ? 4 : 0), y - 10 + wb, 8, 2, tipCol);
+      px(ctx, x + side * 24 - (side < 0 ? 4 : 0), y - 1 + wb * 0.8, 9, 2, tipCol);
+      px(ctx, x + side * 18 - (side < 0 ? 4 : 0), y + 8 + wb * 0.5, 8, 2, tipCol);
+    }
+    // Floating luminous halo above helm
+    ctx.save();
+    ctx.strokeStyle = flashWhite ? '#FFFFFF' : skin.hornColor || '#FACC15';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 23 + Math.sin(time * 4) * 1.2, 9, 2.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  } else if (style === 'bat_wing' || style === 'angel_seraph' || style === 'dragon_knight') {
     const wCol = flashWhite ? '#FFFFFF' : skin.wingsColor || shade;
     const wingBeat = Math.round(Math.sin(time * 6.5) * 2);
     px(ctx, x - 27, y - 5 + wingBeat, 15, 14, wCol);
@@ -1853,6 +2438,7 @@ export function drawRiderSprite(
     style === 'cleric_white' ||
     style === 'paladin_cobalt' ||
     style === 'horned_knight' ||
+    style === 'superior_four_horn' ||
     style === 'skull_reaper' ||
     style === 'royal_cape' ||
     style === 'templar_cyan' ||
@@ -1967,7 +2553,10 @@ export function drawRiderSprite(
     style === 'horned_knight' ||
     style === 'royal_cape' ||
     style === 'dark_lord' ||
-    style === 'dragon_knight'
+    style === 'dragon_knight' ||
+    style === 'superior_four_horn' ||
+    style === 'dragon_wings' ||
+    style === 'angel_wings'
       ? 8
       : 6;
   px(ctx, x - 15, y + 1, 9, pauldronH, main);
@@ -2030,7 +2619,14 @@ export function drawRiderSprite(
     }
   };
 
-  if (wStyle === 'cursed_eye') {
+  if (weapon.spriteSheet) {
+    ctx.save();
+    const rot = (weapon.isTwoHanded ? -0.78 : -0.62) + (options.lunge || 0) * 1.25;
+    ctx.translate(x + (weapon.isTwoHanded ? 9 : 12), y + 11);
+    ctx.rotate(rot);
+    drawItchSwordSprite(ctx, weapon, time);
+    ctx.restore();
+  } else if (wStyle === 'cursed_eye') {
     drawCursedEyeBlade(ctx, x, y, time, options.eyeSwordMode ?? 1, options.lunge || 0);
   } else if (wStyle === 'cursed_eye_classic') {
     drawCursedEyeBladeClassic(ctx, x, y, time, options.eyeSwordMode ?? 1, options.lunge || 0);
@@ -2339,13 +2935,16 @@ export function drawRiderSprite(
       px(ctx, x - 4, y - 7, 2, 2, p.visorGlow);
       px(ctx, x + 2, y - 7, 2, 2, p.visorGlow);
     }
-  } else if (style === 'horned_knight') {
-    // Sweeping Curved Bull/Demon Horns + Heavy Visor!
+  } else if (style === 'superior_four_horn' || style === 'horned_knight') {
+    // 4-Horn Superior Sovereign Crown: 2 tall curving horns ON TOP + 2 fierce lateral horns LEFT & RIGHT!
     const hCol = skin.hornColor || '#FACC15';
-    px(ctx, x - 12, y - 20, 4, 8, hCol);
-    px(ctx, x - 14, y - 23, 3, 4, hCol);
-    px(ctx, x + 8, y - 20, 4, 8, hCol);
-    px(ctx, x + 11, y - 23, 3, 4, hCol);
+    const hRim = flashWhite ? '#FFFFFF' : '#09090B';
+    // 2 TOP horns sweeping upward
+    drawPoly(ctx, [[x - 7, y - 13], [x - 10, y - 24], [x - 4, y - 20], [x - 3, y - 13]], hCol, hRim, 0.8);
+    drawPoly(ctx, [[x + 7, y - 13], [x + 10, y - 24], [x + 4, y - 20], [x + 3, y - 13]], hCol, hRim, 0.8);
+    // 2 SIDE horns jutting sharply LEFT & RIGHT
+    drawPoly(ctx, [[x - 7, y - 8], [x - 19, y - 13], [x - 16, y - 6], [x - 8, y - 4]], hCol, hRim, 0.8);
+    drawPoly(ctx, [[x + 7, y - 8], [x + 19, y - 13], [x + 16, y - 6], [x + 8, y - 4]], hCol, hRim, 0.8);
     px(ctx, x - 8, y - 14, 16, 16, main);
     px(ctx, x - 7, y - 13, 14, 4, hi);
     px(ctx, x - 5, y - 8, 10, 3, '#09090B');
@@ -2353,6 +2952,26 @@ export function drawRiderSprite(
       px(ctx, x - 4, y - 7, 3, 2, p.visor);
       px(ctx, x + 1, y - 7, 3, 2, p.visor);
     }
+  } else if (style === 'dragon_wings') {
+    // Fierce horned dragon-king visor helm
+    const hCol = skin.hornColor || trim;
+    drawPoly(ctx, [[x - 6, y - 14], [x - 12, y - 24], [x - 3, y - 16]], hCol, '#09090B', 0.8);
+    drawPoly(ctx, [[x + 6, y - 14], [x + 12, y - 24], [x + 3, y - 16]], hCol, '#09090B', 0.8);
+    px(ctx, x - 8, y - 14, 16, 16, main);
+    px(ctx, x - 5, y - 16, 10, 4, hi);
+    px(ctx, x - 6, y - 8, 12, 3, '#09090B');
+    if (!visorDim) {
+      px(ctx, x - 4, y - 7, 3, 2, p.visorGlow);
+      px(ctx, x + 1, y - 7, 3, 2, p.visorGlow);
+    }
+  } else if (style === 'angel_wings') {
+    // Celestial winged crest visor helm
+    const hCol = skin.hornColor || '#FACC15';
+    drawPoly(ctx, [[x - 8, y - 10], [x - 15, y - 19], [x - 8, y - 14]], hCol);
+    drawPoly(ctx, [[x + 8, y - 10], [x + 15, y - 19], [x + 8, y - 14]], hCol);
+    px(ctx, x - 8, y - 14, 16, 16, main);
+    px(ctx, x - 6, y - 15, 12, 4, hi);
+    px(ctx, x - 5, y - 8, 10, 3, p.visorGlow);
   } else if (style === 'skull_reaper') {
     // Glowing Reaper Skull Mask inside Hood/Crown!
     px(ctx, x - 9, y - 17, 18, 19, dark);
@@ -2930,19 +3549,48 @@ export function drawMonsterSprite(
         px(ctx, -5, -4, 10, 12, acc);
       }
     }
-  } else if (species.kind === 'humanoid_slime') {
-    // Slimy Humanoid Ooze Knight with dripping pauldrons & gelatinous blade!
-    const drip = Math.round(Math.sin(time * 8) * 2);
-    px(ctx, -10, -18, 20, 14, c(pri)); // jelly helm
-    px(ctx, -14, -4, 28, 18, c(pri)); // broad ooze torso
-    px(ctx, -16, -2 + drip, 6, 10, c(sec)); // dripping shoulders
+  } else if (species.kind === 'humanoid_slime' || species.kind === 'boss_slime_colossus') {
+    // Translucent Gelatinous Humanoid Slime (bluish/greenish/violet/amber) with TRAPPED ANIMATED BUBBLES inside body!
+    const isBossCol = species.kind === 'boss_slime_colossus' || species.isBoss;
+    const drip = Math.round(Math.sin(time * 7.5) * 2);
+    ctx.save();
+    // Translucent outer ooze silhouette
+    ctx.globalAlpha = 0.86;
+    px(ctx, -10, -18, 20, 14, c(pri)); // jelly head
+    px(ctx, -14, -4, 28, 18, c(pri)); // broad torso
+    px(ctx, -16, -2 + drip, 6, 11, c(sec)); // dripping shoulders
     px(ctx, 10, -2 - drip, 6, 12, c(sec));
     px(ctx, -9, 14, 6, 10, c(sec)); // legs
     px(ctx, 3, 14, 6, 10, c(sec));
-    // Ooze spear/sword facing left
+    // Inner translucent lighter core highlight
+    ctx.globalAlpha = 0.55;
+    px(ctx, -7, -15, 14, 9, c(acc));
+    px(ctx, -10, -2, 20, 14, c(acc));
+    ctx.restore();
+    // Ooze club/sword
     px(ctx, -20, -14, 4, 26, c(acc));
     px(ctx, -22, -16, 8, 5, c(pri));
     if (!options.silhouette) {
+      // Animated trapped floating bubbles inside body & head!
+      const bubbles: [number, number, number, number][] = [
+        [-6, 10, 3, 0],
+        [4, 8, 4, 1.4],
+        [-2, 2, 3, 2.5],
+        [7, -1, 2, 3.3],
+        [-5, -9, 2, 0.9],
+        [4, -12, 3, 2.1],
+      ];
+      for (const [bx, baseY, bsz, phase] of bubbles) {
+        const rise = ((time * 9 + phase * 4) % 10);
+        const wobble = Math.round(Math.sin(time * 5 + phase) * 1.5);
+        px(ctx, bx + wobble, Math.round(baseY - rise), bsz, bsz, '#FFFFFF');
+        if (bsz >= 3) px(ctx, bx + wobble + 1, Math.round(baseY - rise) + 1, 1, 1, acc);
+      }
+      if (isBossCol) {
+        px(ctx, -8, -23, 16, 5, '#FACC15');
+        px(ctx, -6, -26, 3, 3, '#FACC15');
+        px(ctx, 3, -26, 3, 3, '#FACC15');
+      }
       if (isHurt) {
         drawWincePair(-6, 2, -10, '#18181B');
       } else {
@@ -2951,9 +3599,301 @@ export function drawMonsterSprite(
         px(ctx, -5, -11, 2, 2, '#18181B');
         px(ctx, 3, -11, 2, 2, '#18181B');
       }
-      px(ctx, -3, 2, 6, 6, acc); // bubble core
     }
-  } else if (species.kind === 'humanoid_ghost') {
+  } else if (species.kind === 'spider' || species.kind === 'boss_arachne') {
+    // Scuttling 8-legged Spider / Arachne Queen!
+    const scuttle = Math.round(Math.sin(time * 18) * 2.5);
+    const isQueen = species.kind === 'boss_arachne' || species.isBoss;
+    // 4 articulated legs left & right
+    for (let l = 0; l < 4; l++) {
+      const ly = -8 + l * 6;
+      const step = l % 2 === 0 ? scuttle : -scuttle;
+      px(ctx, -20, ly + step, 10, 3, c(sec));
+      px(ctx, -23, ly + 3 + step, 4, 5, c(pri));
+      px(ctx, 10, ly - step, 10, 3, c(sec));
+      px(ctx, 19, ly + 3 - step, 4, 5, c(pri));
+    }
+    // Bulbous striped abdomen + thorax
+    px(ctx, -10, -14, 20, 14, c(sec));
+    px(ctx, -6, -12, 12, 4, c(acc));
+    px(ctx, -11, -2, 22, 14, c(pri));
+    if (!options.silhouette) {
+      // Venom fangs
+      px(ctx, -5, 11, 3, 5, '#FFFFFF');
+      px(ctx, 2, 11, 3, 5, '#FFFFFF');
+      if (isQueen) {
+        px(ctx, -7, -19, 14, 5, '#FACC15');
+      }
+      if (isHurt) {
+        drawWincePair(-6, 2, 3, '#FEF08A');
+      } else {
+        // 6 glowing spider eyes!
+        px(ctx, -7, 1, 3, 3, '#EF4444');
+        px(ctx, -2, 0, 4, 4, '#FEF08A');
+        px(ctx, 4, 1, 3, 3, '#EF4444');
+        px(ctx, -5, 6, 2, 2, acc);
+        px(ctx, 3, 6, 2, 2, acc);
+      }
+    }
+  } else if (species.kind === 'big_fly' || species.kind === 'boss_beelzebub') {
+    // Giant Buzzing Big Fly / Beelzebub Boss!
+    const buzz = Math.round(Math.sin(time * 46) * 3);
+    const hover = Math.round(Math.sin(time * 12) * 2);
+    ctx.translate(0, hover - 4);
+    // Rapid translucent buzzing wings
+    ctx.save();
+    ctx.globalAlpha = 0.65;
+    px(ctx, -24, -12 + buzz, 16, 10, c('#E0F2FE'));
+    px(ctx, 8, -12 - buzz, 16, 10, c('#E0F2FE'));
+    ctx.restore();
+    // Chubby striped fly body
+    px(ctx, -11, -10, 22, 22, c(pri));
+    px(ctx, -9, -1, 18, 3, c(sec));
+    px(ctx, -9, 5, 18, 3, c(sec));
+    // Little fly legs & proboscis
+    px(ctx, -8, 12, 3, 5, c('#18181B'));
+    px(ctx, 5, 12, 3, 5, c('#18181B'));
+    px(ctx, -2, 8, 4, 6, c(acc));
+    if (!options.silhouette) {
+      if (species.kind === 'boss_beelzebub') px(ctx, -7, -15, 14, 4, '#FACC15');
+      if (isHurt) {
+        drawWincePair(-8, 2, -6, '#FEF08A');
+      } else {
+        // Huge bulging red compound eyes!
+        px(ctx, -10, -10, 8, 8, '#DC2626');
+        px(ctx, 2, -10, 8, 8, '#DC2626');
+        px(ctx, -8, -8, 2, 2, '#FCA5A5');
+        px(ctx, 4, -8, 2, 2, '#FCA5A5');
+      }
+    }
+  } else if (species.kind === 'dragonfly' || species.kind === 'boss_dragonfly_lord') {
+    // Sleek Hovering Dragonfly / Lord!
+    const w1 = Math.round(Math.sin(time * 42) * 3);
+    const w2 = Math.round(Math.cos(time * 42) * 3);
+    ctx.translate(0, Math.round(Math.sin(time * 9) * 3) - 6);
+    // 4 rapid translucent shimmering wings
+    ctx.save();
+    ctx.globalAlpha = 0.7;
+    px(ctx, -27, -10 + w1, 20, 5, c('#BAE6FD'));
+    px(ctx, 7, -10 - w1, 20, 5, c('#BAE6FD'));
+    px(ctx, -24, -2 + w2, 17, 4, c(acc));
+    px(ctx, 7, -2 - w2, 17, 4, c(acc));
+    ctx.restore();
+    // Long segmented iridescent abdomen tail
+    px(ctx, -4, 4, 8, 18, c(pri));
+    px(ctx, -3, 8, 6, 2, c(acc));
+    px(ctx, -3, 13, 6, 2, c(acc));
+    px(ctx, -2, 18, 4, 5, c(sec));
+    // Thorax & wrap-around compound head
+    px(ctx, -7, -8, 14, 13, c(sec));
+    px(ctx, -9, -15, 18, 9, c(pri));
+    if (!options.silhouette) {
+      if (species.kind === 'boss_dragonfly_lord') px(ctx, -5, -20, 10, 4, '#FACC15');
+      if (isHurt) {
+        drawWincePair(-7, 2, -11, '#FEF08A');
+      } else {
+        px(ctx, -9, -14, 6, 6, acc);
+        px(ctx, 3, -14, 6, 6, acc);
+        px(ctx, -7, -12, 2, 2, '#18181B');
+        px(ctx, 5, -12, 2, 2, '#18181B');
+      }
+    }
+  } else if (species.kind === 'moth' || species.kind === 'boss_moth_seraph') {
+    // Giant Patterned Nocturnal / Lunar Moth!
+    const flap = Math.round(Math.sin(time * 11) * 4);
+    ctx.translate(0, Math.round(Math.sin(time * 6) * 2.5) - 4);
+    // Broad sculpted moth wings with bright eye-spots
+    px(ctx, -28, -12 + flap, 20, 22, c(sec));
+    px(ctx, 8, -12 + flap, 20, 22, c(sec));
+    px(ctx, -24, -8 + flap, 14, 14, c(pri));
+    px(ctx, 10, -8 + flap, 14, 14, c(pri));
+    if (!options.silhouette) {
+      px(ctx, -21, -2 + flap, 6, 6, acc);
+      px(ctx, 15, -2 + flap, 6, 6, acc);
+      // Floating shimmering moth dust
+      if (Math.floor(time * 9) % 2 === 0) {
+        px(ctx, -18, 12, 2, 2, acc);
+        px(ctx, 16, 10, 2, 2, '#FFFFFF');
+      }
+    }
+    // Fluffy thorax & feathery antennae
+    px(ctx, -7, -10, 14, 22, c(pri));
+    px(ctx, -9, -18, 5, 8, c(acc));
+    px(ctx, 4, -18, 5, 8, c(acc));
+    if (!options.silhouette) {
+      if (isHurt) {
+        drawWincePair(-5, 2, -6, '#FEF08A');
+      } else {
+        px(ctx, -5, -7, 3, 4, '#FEF08A');
+        px(ctx, 2, -7, 3, 4, '#FEF08A');
+      }
+    }
+  } else if (species.kind === 'jp_yurei' || species.kind === 'boss_yurei_empress') {
+    // Traditional Japanese Yurei Ghost (white triangular hitaikakushi headband, long black hair, hitodama flames!)
+    const sway = Math.sin(time * 5) * 3;
+    ctx.translate(0, sway - 5);
+    // Floating cyan Hitodama spirit wisps!
+    if (!options.silhouette) {
+      const orbY = Math.round(Math.cos(time * 6) * 5);
+      px(ctx, -22, -10 + orbY, 5, 6, '#38BDF8');
+      px(ctx, -21, -13 + orbY, 3, 3, '#FFFFFF');
+      px(ctx, 17, -6 - orbY, 5, 6, '#38BDF8');
+      px(ctx, 18, -9 - orbY, 3, 3, '#FFFFFF');
+    }
+    // Long flowing black hair behind
+    px(ctx, -11, -22, 22, 28, c('#09090B'));
+    // Pale face & white funeral kimono robe tapering into pointed spirit tail
+    px(ctx, -8, -19, 16, 13, c('#F8FAFC'));
+    px(ctx, -12, -6, 24, 20, c(pri));
+    px(ctx, -15, -4, 5, 14, c(sec)); // drooping kimono sleeves
+    px(ctx, 10, -4, 5, 14, c(sec));
+    px(ctx, -6, 14, 12, 8, c(pri));
+    px(ctx, -3, 22, 6, 6, c(sec));
+    if (!options.silhouette) {
+      // Iconic white triangular Hitaikakushi forehead cloth!
+      px(ctx, -5, -24, 10, 5, '#FFFFFF');
+      px(ctx, -3, -26, 6, 2, '#E2E8F0');
+      if (species.kind === 'boss_yurei_empress') px(ctx, -6, -28, 12, 3, '#FACC15');
+      if (isHurt) {
+        drawWincePair(-5, 2, -13, '#18181B', -8);
+      } else {
+        px(ctx, -5, -14, 3, 4, '#09090B');
+        px(ctx, 2, -14, 3, 4, '#09090B');
+        px(ctx, -4, -13, 1, 2, acc);
+        px(ctx, 3, -13, 1, 2, acc);
+      }
+    }
+  } else if (species.kind === 'skeleton' || species.kind === 'boss_bone_shogun' || species.kind === 'boss_lich_king') {
+    // Clattering Skeleton Warrior / Bone Shogun / Lich King!
+    const chatter = Math.sin(time * 12) > 0.4 ? 1 : 0;
+    const isBoneBoss = species.kind === 'boss_bone_shogun' || species.kind === 'boss_lich_king' || species.isBoss;
+    if (isBoneBoss) {
+      px(ctx, -14, -6, 28, 26, c(pri)); // ragged cloak
+    }
+    // Skull
+    px(ctx, -8, -22, 16, 13, c('#F8FAFC'));
+    px(ctx, -5, -9 + chatter, 10, 4, c('#CBD5E1')); // jaw
+    // Ribcage & spine
+    px(ctx, -2, -5, 4, 16, c('#E2E8F0'));
+    px(ctx, -9, -3, 18, 3, c('#F8FAFC'));
+    px(ctx, -8, 2, 16, 3, c('#F8FAFC'));
+    px(ctx, -7, 7, 14, 3, c('#F8FAFC'));
+    // Pelvis & leg bones
+    px(ctx, -8, 12, 16, 4, c('#CBD5E1'));
+    px(ctx, -7, 16, 4, 10, c('#F8FAFC'));
+    px(ctx, 3, 16, 4, 10, c('#F8FAFC'));
+    // Bony blade facing left
+    px(ctx, -19, -12, 3, 24, c(acc));
+    px(ctx, -21, 8, 7, 3, c(sec));
+    if (!options.silhouette) {
+      if (species.kind === 'boss_bone_shogun') {
+        px(ctx, -13, -28, 5, 8, '#FACC15');
+        px(ctx, 8, -28, 5, 8, '#FACC15');
+      } else if (species.kind === 'boss_lich_king') {
+        px(ctx, -9, -28, 18, 6, '#A855F7');
+      }
+      if (isHurt) {
+        drawWincePair(-6, 2, -16, '#EF4444');
+      } else {
+        px(ctx, -6, -18, 4, 4, '#09090B');
+        px(ctx, 2, -18, 4, 4, '#09090B');
+        px(ctx, -5, -17, 2, 2, acc);
+        px(ctx, 3, -17, 2, 2, acc);
+      }
+    }
+  } else if (species.kind === 'boss_daitengu' || species.kind === 'boss_oni_warlord' || species.kind === 'boss_kitsune_empress') {
+    // High-Tier Japanese Folklore Boss Trio (Daitengu / Oni Warlord / Nine-Tail Kitsune Empress)!
+    const flap = Math.round(Math.sin(time * 10) * 4);
+    if (species.kind === 'boss_kitsune_empress') {
+      // Fanning multi fox tails behind!
+      for (let tail = -2; tail <= 2; tail++) {
+        px(ctx, tail * 8 - 4 + flap * 0.4, -22, 7, 26, c(tail % 2 === 0 ? pri : acc));
+      }
+      px(ctx, -12, -18, 24, 16, c('#F8FAFC'));
+      px(ctx, -12, -26, 6, 8, c(pri));
+      px(ctx, 6, -26, 6, 8, c(pri));
+      px(ctx, -14, -2, 28, 22, c(sec));
+    } else if (species.kind === 'boss_daitengu') {
+      px(ctx, -32, -12 + flap, 18, 18, c(sec));
+      px(ctx, 14, -12 - flap, 18, 18, c(sec));
+      px(ctx, -13, -20, 26, 20, c('#DC2626'));
+      px(ctx, -23, -10, 11, 5, c('#EF4444'));
+      px(ctx, -15, 0, 30, 22, c(pri));
+      px(ctx, -7, -26, 14, 6, '#FACC15');
+    } else {
+      // Oni Warlord with giant gold twin horns & iron kanabo
+      px(ctx, -14, -30, 6, 14, c('#FACC15'));
+      px(ctx, 8, -30, 6, 14, c('#FACC15'));
+      px(ctx, -15, -18, 30, 18, c(pri));
+      px(ctx, -18, 0, 36, 24, c(sec));
+      px(ctx, -26, -14, 6, 34, c('#57534E'));
+    }
+    if (!options.silhouette) {
+      if (isHurt) {
+        drawWincePair(-8, 3, -11, '#FEF08A', -5);
+      } else {
+        px(ctx, -8, -13, 5, 4, '#FEF08A');
+        px(ctx, 3, -13, 5, 4, '#FEF08A');
+        px(ctx, -7, -12, 2, 2, '#DC2626');
+        px(ctx, 4, -12, 2, 2, '#DC2626');
+      }
+    }
+  } else if (species.kind === 'boss_hydra' || species.kind === 'boss_mech_titan' || species.kind === 'boss_scarab_emperor' || species.kind === 'boss_thunder_raijin' || species.kind === 'boss_void_emperor' || species.kind === 'boss_seraph_warden') {
+    // 6 Epic Sovereign Boss Silhouettes!
+    if (species.kind === 'boss_hydra') {
+      const sway = Math.sin(time * 7) * 3;
+      px(ctx, -18, -28 + sway, 10, 24, c(pri));
+      px(ctx, -5, -34 - sway, 10, 28, c(pri));
+      px(ctx, 8, -26 + sway, 10, 22, c(pri));
+      px(ctx, -16, -6, 32, 24, c(sec));
+      if (!options.silhouette) {
+        if (isHurt) drawWincePair(-14, 10, -22, '#FEF08A');
+        else { px(ctx, -15, -24 + sway, 4, 3, acc); px(ctx, -1, -30 - sway, 4, 3, acc); px(ctx, 11, -22 + sway, 4, 3, acc); }
+      }
+    } else if (species.kind === 'boss_mech_titan') {
+      px(ctx, -20, -22, 40, 42, c(sec));
+      px(ctx, -14, -30, 28, 12, c(pri));
+      px(ctx, -28, -14, 10, 24, c(pri));
+      px(ctx, 18, -14, 10, 24, c(pri));
+      if (!options.silhouette) {
+        if (isHurt) drawWincePair(-7, 2, -24, '#EF4444');
+        else px(ctx, -9, -26, 18, 4, acc);
+        px(ctx, -6, -6, 12, 12, '#09090B');
+        px(ctx, -4, -4, 8, 8, acc);
+      }
+    } else if (species.kind === 'boss_scarab_emperor') {
+      px(ctx, -16, -16, 32, 32, c(pri));
+      px(ctx, -12, -26, 6, 12, c('#FACC15'));
+      px(ctx, 6, -26, 6, 12, c('#FACC15'));
+      px(ctx, -8, -8, 16, 16, c(acc));
+      if (!options.silhouette) {
+        if (isHurt) drawWincePair(-7, 2, -12, '#18181B');
+        else { px(ctx, -7, -14, 4, 4, '#EF4444'); px(ctx, 3, -14, 4, 4, '#EF4444'); }
+      }
+    } else if (species.kind === 'boss_thunder_raijin') {
+      // Halo of Taiko lightning drums around Raijin!
+      for (let d = 0; d < 5; d++) {
+        const a = -Math.PI + (Math.PI * d) / 4;
+        px(ctx, Math.round(Math.cos(a) * 24) - 4, Math.round(-6 + Math.sin(a) * 22) - 4, 8, 8, c('#FACC15'));
+      }
+      px(ctx, -13, -18, 26, 34, c(pri));
+      if (!options.silhouette) {
+        if (isHurt) drawWincePair(-7, 2, -10, '#FEF08A');
+        else { px(ctx, -7, -12, 4, 4, '#FEF08A'); px(ctx, 3, -12, 4, 4, '#FEF08A'); }
+      }
+    } else {
+      // Void Emperor / Seraph Warden celestial crowned sovereign
+      const wing = Math.round(Math.sin(time * 8) * 3);
+      px(ctx, -30, -20 + wing, 16, 26, c(acc));
+      px(ctx, 14, -20 - wing, 16, 26, c(acc));
+      px(ctx, -14, -22, 28, 38, c(pri));
+      px(ctx, -8, -32, 16, 9, c('#FACC15'));
+      if (!options.silhouette) {
+        if (isHurt) drawWincePair(-7, 2, -14, '#FFFFFF');
+        else { px(ctx, -7, -16, 4, 4, '#FFFFFF'); px(ctx, 3, -16, 4, 4, '#FFFFFF'); }
+      }
+    }
+  } else if (species.kind === 'humanoid_ghost' || species.kind === 'boss_ghost_phantom') {
     // Ghost Humanoid — tall hooded spectral reaper with floating tattered cloak & lantern!
     const sway = Math.round(Math.sin(time * 5.5) * 3);
     ctx.translate(0, sway - 4);
@@ -2967,6 +3907,7 @@ export function drawMonsterSprite(
     px(ctx, -21, -20, 3, 38, c('#CBD5E1'));
     px(ctx, -26, -20, 12, 4, c(acc));
     if (!options.silhouette) {
+      if (species.kind === 'boss_ghost_phantom') px(ctx, -6, -32, 12, 4, '#FACC15');
       px(ctx, -7, -18, 14, 8, '#020617'); // void face
       if (isHurt) {
         drawWincePair(-5, 2, -14, acc);
@@ -4003,7 +4944,7 @@ export function renderBattleScene(ctx: CanvasRenderingContext2D, state: BattleSc
     ctx.translate(Math.round(sx), Math.round(sy));
   }
 
-  drawStageBackground(ctx, state.stage, state.time);
+  drawStageBackground(ctx, state.stage, state.time, state.bgOverride);
 
   // Cute pixel Pet companion following right beside the Rider!
   if (state.pet) {
@@ -4223,18 +5164,33 @@ export function drawArmorIcon(ctx: CanvasRenderingContext2D, skin: RiderSkin, si
   ctx.save();
   ctx.scale(sc, sc);
   const p = skin.palette;
-  if (skin.wingsColor) {
+  if (skin.armorStyle === 'dragon_wings') {
+    const wc = skin.wingsColor || p.armorShade;
+    drawPoly(ctx, [[9, 12], [0, 3], [2, 16], [9, 18]], wc, '#09090B', 0.8);
+    drawPoly(ctx, [[23, 12], [32, 3], [30, 16], [23, 18]], wc, '#09090B', 0.8);
+  } else if (skin.armorStyle === 'angel_wings') {
+    const wc = skin.wingsColor || '#FFFFFF';
+    drawPoly(ctx, [[9, 10], [0, 4], [1, 14], [4, 21], [9, 18]], wc, p.armorShade, 0.7);
+    drawPoly(ctx, [[23, 10], [32, 4], [31, 14], [28, 21], [23, 18]], wc, p.armorShade, 0.7);
+  } else if (skin.wingsColor) {
     px(ctx, 1, 8, 7, 12, skin.wingsColor);
     px(ctx, 24, 8, 7, 12, skin.wingsColor);
   } else if (skin.capeColor) {
     px(ctx, 4, 10, 24, 16, skin.capeColor);
   }
-  if (skin.hornColor) {
+  if (skin.armorStyle === 'superior_four_horn' || skin.armorStyle === 'horned_knight') {
+    const hc = skin.hornColor || '#FACC15';
+    // 2 top horns + 2 side horns left & right!
+    px(ctx, 10, 0, 3, 6, hc);
+    px(ctx, 19, 0, 3, 6, hc);
+    px(ctx, 2, 4, 6, 3, hc);
+    px(ctx, 24, 4, 6, 3, hc);
+  } else if (skin.hornColor) {
     px(ctx, 8, 1, 3, 5, skin.hornColor);
     px(ctx, 21, 1, 3, 5, skin.hornColor);
   }
-  if (skin.armorStyle === 'angel_seraph') {
-    px(ctx, 10, 1, 12, 2, '#FACC15');
+  if (skin.armorStyle === 'angel_seraph' || skin.armorStyle === 'angel_wings') {
+    px(ctx, 10, 1, 12, 2, skin.hornColor || '#FACC15');
   }
   // Shadow
   px(ctx, 7, 26, 18, 3, 'rgba(0,0,0,0.35)');
@@ -4270,7 +5226,11 @@ export function drawWeaponIcon(
   ctx.scale(sc, sc);
   const ws = weapon.weaponStyle || 'sword_1h';
   const pulse = Math.floor(time * 10) % 2 === 0;
-  if (ws === 'cursed_eye') {
+  if (weapon.spriteSheet) {
+    ctx.translate(15, 41);
+    ctx.rotate(-0.78);
+    drawItchSwordSprite(ctx, weapon, time, { scale: 1.04 });
+  } else if (ws === 'cursed_eye') {
     drawCursedEyeBlade(ctx, 0, 22, time, eyeMode, 0);
   } else if (ws === 'cursed_eye_classic') {
     drawCursedEyeBladeClassic(ctx, 0, 22, time, eyeMode, 0);

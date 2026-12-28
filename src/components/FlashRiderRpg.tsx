@@ -17,8 +17,10 @@ import {
 } from 'lucide-react';
 import type { CourseItem, JlptLevel } from '../types/lms';
 import {
+  ARENA_BACKGROUNDS,
   BOSS_STAGES,
   DEFAULT_RPG_SAVE,
+  DESTROYED_CITY_BG_CYCLE,
   MONSTER_ROSTER,
   RIDER_AURAS,
   RIDER_PETS,
@@ -31,8 +33,10 @@ import {
   isSkillUnlocked,
   loadRpgSave,
   persistRpgSave,
+  resolveMonsterArenaBg,
   shuffleWaveEnemies,
   xpNeededForLevel,
+  type ArenaBackgroundId,
   type BattlePrompt,
   type BossStage,
   type MonsterSpecies,
@@ -431,6 +435,15 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
   }, [selectedUid]);
 
   useEffect(() => {
+    const chosenBg = save.selectedBackgroundId || 'auto';
+    if (chosenBg !== 'auto') {
+      sceneRef.current.bgOverride = chosenBg;
+    } else {
+      sceneRef.current.bgOverride = resolveMonsterArenaBg(activeStage.id, activeStage.id);
+    }
+  }, [save.selectedBackgroundId, activeStage.id]);
+
+  useEffect(() => {
     persistRpgSave(save);
   }, [save]);
 
@@ -464,6 +477,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     ].map((src, i) => {
       const a = new Audio(src);
       a.preload = 'auto';
+      a.loop = i < 2; // Loop both overdrive songs if duration ends; keep win-chime crisp once
       a.volume = i === 0 ? 0.65 : i === 1 ? 0.92 : 0.78;
       return a;
     });
@@ -489,6 +503,8 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     if (!bgm || !odTracks) return;
 
     const isOverdrive = Boolean(finalVent);
+    const allDefeated = enemiesUi.length > 0 && enemiesUi.every((e) => e.defeated);
+    const battleWon = allDefeated || stageClearOverlay !== 'none';
 
     if (isOverdrive) {
       bgm.pause();
@@ -512,13 +528,13 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       a.currentTime = 0;
     }
 
-    if (isVisible && screen === 'battle' && !muted) {
+    if (isVisible && screen === 'battle' && !muted && !battleWon) {
       bgm.play().catch(() => {});
     } else {
       bgm.pause();
-      if (screen !== 'battle') bgm.currentTime = 0;
+      if (screen !== 'battle' || battleWon) bgm.currentTime = 0;
     }
-  }, [finalVent, isVisible, muted, screen]);
+  }, [finalVent, isVisible, muted, screen, enemiesUi, stageClearOverlay]);
 
   const recordEncounter = useCallback((speciesIds: string[]) => {
     setSave((prev) => {
@@ -536,7 +552,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     });
   }, []);
 
-  // Preview canvas loop (Title screen hero + shield + pet + Cursed Eye Sword mode)
+  // Preview canvas loop (Title screen hero + shield + pet + chosen background or Auto city cycle)
   useEffect(() => {
     if (!isVisible || screen !== 'title') return;
     const canvas = previewCanvasRef.current;
@@ -551,9 +567,15 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     const tick = (now: number) => {
       const t = (now - t0) / 1000;
       ctx.imageSmoothingEnabled = false;
-      drawStageBackground(ctx, BOSS_STAGES[0], t);
+      const chosenBg = save.selectedBackgroundId || 'auto';
+      const activePreviewBg =
+        chosenBg === 'auto'
+          ? DESTROYED_CITY_BG_CYCLE[Math.floor(t / 3.5) % DESTROYED_CITY_BG_CYCLE.length]
+          : chosenBg;
+      drawStageBackground(ctx, BOSS_STAGES[0], t, activePreviewBg);
       drawPetSprite(ctx, 88, 84, activePet, t, 1.05);
       drawRiderSprite(ctx, 128, 56, activeSkin, activeWeapon, t, {
+        aura: equippedAura,
         shield: shieldEquippedActive ? activeShield : null,
         eyeSwordMode: effectiveEyeMode,
       });
@@ -561,7 +583,18 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [isVisible, screen, activeSkin, activeWeapon, activeShield, activePet, shieldEquippedActive, effectiveEyeMode]);
+  }, [
+    isVisible,
+    screen,
+    activeSkin,
+    activeWeapon,
+    activeShield,
+    activePet,
+    shieldEquippedActive,
+    effectiveEyeMode,
+    equippedAura,
+    save.selectedBackgroundId,
+  ]);
 
   // Main 60fps Battle Canvas loop
   useEffect(() => {
@@ -666,6 +699,11 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
 
     const s = sceneRef.current;
     s.stage = stage;
+    const chosenBg = save.selectedBackgroundId || 'auto';
+    s.bgOverride =
+      chosenBg === 'auto'
+        ? resolveMonsterArenaBg(stage.id, stage.id)
+        : chosenBg;
     s.enemies = visuals;
     s.selectedUid = visuals[0]?.uid || null;
     s.riderLunge = 0;
@@ -2155,6 +2193,60 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
               <span>All Gear &amp; Auras</span>
             </button>
           </div>
+
+          {/* Standby Main Menu Background Picker: 5 Destroyed Cities + Savana + Per-Monster Auto */}
+          <div className="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold text-[#FFD21E]">
+                Battle Arena Background
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  playRpgSfx('select', muted);
+                  setSave((prev) => ({ ...prev, selectedBackgroundId: 'auto' }));
+                }}
+                className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition-all ${
+                  (save.selectedBackgroundId || 'auto') === 'auto'
+                    ? 'bg-[#FFD21E] border-zinc-950 text-zinc-950'
+                    : 'bg-zinc-800 border-zinc-700 text-zinc-300 hover:border-white'
+                }`}
+              >
+                Auto (Per Monster)
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {ARENA_BACKGROUNDS.map((bg) => {
+                const activeBg = save.selectedBackgroundId === bg.id;
+                return (
+                  <button
+                    key={bg.id}
+                    type="button"
+                    onClick={() => {
+                      playRpgSfx('select', muted);
+                      setSave((prev) => ({ ...prev, selectedBackgroundId: bg.id as ArenaBackgroundId }));
+                    }}
+                    className={`rounded-xl border p-1.5 text-left flex items-center gap-2 transition-all ${
+                      activeBg
+                        ? 'bg-[#2C2412] border-[#FFD21E] text-white'
+                        : 'bg-zinc-950/80 border-zinc-800 text-zinc-300 hover:border-zinc-500'
+                    }`}
+                  >
+                    <span
+                      className="w-5 h-5 rounded-md border border-zinc-950 shrink-0 block overflow-hidden"
+                      style={{
+                        background: `linear-gradient(to bottom, ${bg.swatchTop} 55%, ${bg.swatchBottom} 55%)`,
+                      }}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] font-extrabold truncate">{bg.name}</span>
+                      <span className="block text-[9px] text-zinc-400 truncate">{bg.jpName}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         <div className="rounded-3xl bg-white border border-zinc-200 p-3.5 space-y-2">
@@ -2162,15 +2254,15 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <div className="rounded-xl p-2 border bg-emerald-50 border-emerald-300 text-emerald-900">
               <div className="font-extrabold">{RIDER_WEAPONS.length} Blades &amp; Weapons</div>
-              <div>All equipped &amp; swappable</div>
+              <div>Animated Pixel + Aura FX</div>
             </div>
             <div className="rounded-xl p-2 border bg-amber-50 border-amber-300 text-amber-950">
-              <div className="font-extrabold">{RIDER_AURAS.length} Goku-Style Auras</div>
-              <div>10 colors · all battle</div>
+              <div className="font-extrabold">{RIDER_AURAS.length} Dragon Ball Auras</div>
+              <div>Saiyan / God / Black-Purple</div>
             </div>
             <div className="rounded-xl p-2 border bg-sky-50 border-sky-300 text-sky-950">
-              <div className="font-extrabold">5 Elements + 4 Combos</div>
-              <div>炎風 · 嵐雷 · 森川 · 蒸気</div>
+              <div className="font-extrabold">{RIDER_SKINS.length} Armor Suits</div>
+              <div>Includes Yellow-Black-White</div>
             </div>
             <div className="rounded-xl p-2 border bg-rose-50 border-rose-300 text-rose-950">
               <div className="font-extrabold">{ultimateSkills.length} Overdrive Themes</div>
@@ -2292,7 +2384,20 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     const won = screen === 'victory';
     const isBossWave = wave >= activeStage.totalWaves;
     const nextWave = wave + 1;
-    const nextStage = BOSS_STAGES.find((s) => s.id === activeStage.id + 1);
+    const nextStage =
+      BOSS_STAGES.find(
+        (s) =>
+          s.tier === activeStage.tier &&
+          (s.chapter || 1) === (activeStage.chapter || 1) &&
+          s.levelInTier === activeStage.levelInTier + 1
+      ) ||
+      BOSS_STAGES.find(
+        (s) =>
+          s.tier === activeStage.tier &&
+          (s.chapter || 1) === (activeStage.chapter || 1) + 1 &&
+          s.levelInTier === 1
+      ) ||
+      BOSS_STAGES.find((s) => s.id === activeStage.id + 1);
 
     return (
       <div className="space-y-4 pb-6">
@@ -2585,7 +2690,20 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
                     <span>{wave + 1 >= activeStage.totalWaves ? 'Fight BOSS!' : `Wave ${wave + 1} →`}</span>
                   </button>
                 ) : (() => {
-                  const nextStage = BOSS_STAGES.find((st) => st.id === activeStage.id + 1);
+                  const nextStage =
+                    BOSS_STAGES.find(
+                      (st) =>
+                        st.tier === activeStage.tier &&
+                        (st.chapter || 1) === (activeStage.chapter || 1) &&
+                        st.levelInTier === activeStage.levelInTier + 1
+                    ) ||
+                    BOSS_STAGES.find(
+                      (st) =>
+                        st.tier === activeStage.tier &&
+                        (st.chapter || 1) === (activeStage.chapter || 1) + 1 &&
+                        st.levelInTier === 1
+                    ) ||
+                    BOSS_STAGES.find((st) => st.id === activeStage.id + 1);
                   return nextStage ? (
                     <button
                       type="button"

@@ -56,6 +56,16 @@ import {
   OBSIDIAN_BULL_DRAGON_DURATION_MS,
   renderObsidianBullDragon3d,
 } from '../utils/obsidianBullDragon3d';
+import {
+  CUSTOM_OVERDRIVE_20_DURATION_MS,
+  isCustomOverdrive20Kind,
+  renderCustomOverdrive20,
+} from '../utils/customOverdrives20';
+import {
+  CUSTOM_OVERDRIVE_DARK_20_DURATION_MS,
+  isCustomOverdriveDark20Kind,
+  renderCustomOverdriveDark20,
+} from '../utils/customOverdrivesDark20';
 
 export const CUTSCENE_DURATION_MS = 4000;
 
@@ -410,6 +420,46 @@ const SKY_THEMES: Record<UltimateKind, [string, string, string]> = {
   azure_icicle_13: ['#021024', '#075985', '#38BDF8'],
   phantom_trio_blink: ['#05020F', '#1E1B4B', '#4C1D95'],
   obsidian_bull_dragon: ['#04020B', '#2E1065', '#9333EA'],
+  blackhole_singularity: ['#05010E', '#1E0836', '#090218'],
+  chrono_timestop: ['#0F172A', '#334155', '#1E293B'],
+  supernova_flare: ['#1A0401', '#7C2D12', '#B45309'],
+  leviathan_maelstrom: ['#020B1C', '#075985', '#0E7490'],
+  asura_hundred_arms: ['#1A0202', '#7F1D1D', '#DC2626'],
+  tectonic_cataclysm: ['#1E1106', '#573612', '#92400E'],
+  mirror_dimension_shatter: ['#021520', '#0E7490', '#155E75'],
+  cyber_orbital_barrage: ['#020617', '#0F172A', '#1E3A8A'],
+  valkyrie_tempest_dive: ['#0F172A', '#1E3A8A', '#0284C7'],
+  bloodmoon_crimson_rain: ['#0D0103', '#450A0A', '#7F1D1D'],
+  prism_refraction_burst: ['#09021C', '#31105E', '#831843'],
+  thunder_qilin_descent: ['#060814', '#1E293B', '#422006'],
+  sakura_blossom_storm: ['#1F0415', '#831843', '#BE185D'],
+  void_chains_execution: ['#06010D', '#2E1065', '#4C1D95'],
+  phoenix_rebirth_dive: ['#1C0302', '#7F1D1D', '#EA580C'],
+  shuriken_hurricane: ['#021A12', '#064E3B', '#047857'],
+  absolute_zero_coffin: ['#021024', '#0C4A6E', '#0284C7'],
+  mach_golden_afterimage: ['#09090B', '#422006', '#713F12'],
+  necro_soul_harvest: ['#050214', '#1E1B4B', '#312E81'],
+  cosmic_big_bang: ['#02010A', '#1E1B4B', '#4C1D95'],
+  tsukuyomi_crimson_eye: ['#09090B', '#27272A', '#7F1D1D'],
+  amaterasu_black_flames: ['#000000', '#18181B', '#450A0A'],
+  noir_ink_eclipse: ['#09090B', '#18181B', '#3F3F46'],
+  mirror_genjutsu_labyrinth: ['#09090B', '#27272A', '#52525B'],
+  shadow_puppet_dominion: ['#000000', '#09090B', '#27272A'],
+  kaleido_mangekyo_vortex: ['#09090B', '#450A0A', '#991B1B'],
+  silent_crow_dispersion: ['#09090B', '#18181B', '#27272A'],
+  abyss_monochrome_void: ['#000000', '#09090B', '#18181B'],
+  nightmare_clock_illusion: ['#09090B', '#18181B', '#450A0A'],
+  eclipse_zero_fang: ['#000000', '#18181B', '#3F3F46'],
+  zolda_giga_cannon_mk2: ['#021C13', '#064E3B', '#059669'],
+  dimension_rift_collapse: ['#09021C', '#3B0764', '#0C4A6E'],
+  gaia_world_tree_wrath: ['#052E16', '#14532D', '#15803D'],
+  colossal_titan_palm: ['#1C1917', '#78350F', '#B45309'],
+  colossal_meteor_stomp: ['#0F172A', '#431407', '#7C2D12'],
+  dragon3d_crimson_bahamut: ['#1A0204', '#450A0A', '#991B1B'],
+  dragon3d_frost_sovereign: ['#020B1C', '#0C4A6E', '#0284C7'],
+  orbital_mecha_drop: ['#020617', '#1E293B', '#334155'],
+  volcanic_gaia_eruption: ['#1C0302', '#431407', '#7C2D12'],
+  astral_portal_armada: ['#020617', '#1E3A8A', '#312E81'],
 };
 
 export interface FinalVentCutsceneProps {
@@ -453,8 +503,10 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
     const isAnimeMovie = isAnimeMovieKind(kind);
     const isSky15 = isSkyOverdriveKind(kind);
     const isCustom3 = isCustomOverdrive3Kind(kind);
+    const isCustom20 = isCustomOverdrive20Kind(kind);
+    const isCustomDark20 = isCustomOverdriveDark20Kind(kind);
     const isObsidianBull = kind === 'obsidian_bull_dragon';
-    const isHdCanvas = isPortalDragon || isPortalDragon10 || isZolda3d || isCin3d || isAnimeMovie || isSky15 || isCustom3 || isObsidianBull;
+    const isHdCanvas = isPortalDragon || isPortalDragon10 || isZolda3d || isCin3d || isAnimeMovie || isSky15 || isCustom3 || isCustom20 || isCustomDark20 || isObsidianBull;
     const durationMs = isPortalDragon
       ? PORTAL_DRAGON_DURATION_MS
       : isPortalDragon10
@@ -469,6 +521,10 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
       ? SKY_OVERDRIVE_DURATION_MS
       : isCustom3
       ? CUSTOM_OVERDRIVE_3_DURATION_MS
+      : isCustom20
+      ? CUSTOM_OVERDRIVE_20_DURATION_MS
+      : isCustomDark20
+      ? CUSTOM_OVERDRIVE_DARK_20_DURATION_MS
       : isObsidianBull
       ? OBSIDIAN_BULL_DRAGON_DURATION_MS
       : CUTSCENE_DURATION_MS;
@@ -663,6 +719,42 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
 
       if (isObsidianBull) {
         renderObsidianBullDragon3d({
+          ctx,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+        });
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (isCustom20) {
+        renderCustomOverdrive20({
+          kind,
+          ctx,
+          t,
+          skin,
+          weapon,
+          shield,
+          pet,
+          aura,
+          skill,
+          enemy,
+          eyeSwordMode,
+        });
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (isCustomDark20) {
+        renderCustomOverdriveDark20({
+          kind,
           ctx,
           t,
           skin,

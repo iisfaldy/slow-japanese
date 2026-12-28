@@ -267,6 +267,10 @@ function getEnemyRole(kind: MonsterSpriteKind, isBoss: boolean): EnemyRole {
     kind === 'drone' ||
     kind === 'crow' ||
     kind === 'ghost' ||
+    kind === 'jp_yurei' ||
+    kind === 'big_fly' ||
+    kind === 'dragonfly' ||
+    kind === 'moth' ||
     kind === 'humanoid_ghost' ||
     kind === 'humanoid_elemental' ||
     kind === 'dragon'
@@ -277,6 +281,7 @@ function getEnemyRole(kind: MonsterSpriteKind, isBoss: boolean): EnemyRole {
     kind === 'bot' ||
     kind === 'tentacle' ||
     kind === 'shroom' ||
+    kind === 'spider' ||
     kind === 'another_rider' ||
     kind === 'shogun'
   ) {

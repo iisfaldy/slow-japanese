@@ -810,22 +810,88 @@ export function drawPack2FlashcardScene(ctx: CanvasRenderingContext2D, scene: st
       return true;
     }
     case 'sushi_conveyor': {
-      r(ctx, 0, 0, W, 54, '#FEF3C7'); r(ctx, 0, 54, W, 46, '#92400E');
-      // Wooden slatted sushi bar wall
-      for (let x = 0; x < W; x += 10) r(ctx, x, 0, 2, 46, '#FDE68A');
-      // Moving conveyor belt track (kaitenzushi!)
-      r(ctx, 0, 46, W, 16, '#334155'); r(ctx, 0, 48, W, 12, '#64748B');
-      for (let x = 0; x < W; x += 16) r(ctx, x, 48, 2, 12, '#475569');
-      // Colorful sushi plates sliding along belt
-      const plates: [number, string, string][] = [[20, '#EF4444', '#DC2626'], [62, '#38BDF8', '#F97316'], [104, '#FACC15', '#FDE047'], [140, '#22C55E', '#15803D']];
-      for (const [px, pcol, fcol] of plates) {
-        r(ctx, px - 12, 50, 24, 8, pcol); r(ctx, px - 10, 48, 20, 4, '#FFFFFF');
-        r(ctx, px - 7, 42, 14, 6, '#FFFFFF'); // rice
-        r(ctx, px - 9, 38, 18, 5, fcol); // fish topping!
+      // Warm cedar wood wall & hanging navy noren curtains
+      r(ctx, 0, 0, W, 44, '#FEF3C7');
+      for (let x = 0; x < W; x += 8) r(ctx, x, 0, 1, 44, '#F59E0B');
+      for (let n = 0; n < 4; n++) {
+        r(ctx, 10 + n * 38, 0, 30, 15, '#1E3A8A');
+        r(ctx, 10 + n * 38, 12, 30, 2, '#F8FAFC');
       }
-      // Soy sauce & green tea cup on diner table
-      r(ctx, 24, 68, 14, 20, '#18181B'); r(ctx, 24, 68, 14, 6, '#DC2626');
-      r(ctx, 118, 72, 16, 16, '#FFFFFF'); r(ctx, 120, 74, 12, 5, '#4ADE80');
+      // Subtle paper lanterns glowing above counter
+      for (const lx of [46, 114]) {
+        r(ctx, lx - 1, 0, 2, 7, '#09090B');
+        r(ctx, lx - 7, 7, 14, 15, '#FEF08A');
+        r(ctx, lx - 6, 8, 12, 13, '#FACC15');
+        r(ctx, lx - 4, 6, 8, 2, '#09090B'); r(ctx, lx - 4, 21, 8, 2, '#09090B');
+      }
+      // Upper express bullet rail with glowing mini tray
+      r(ctx, 0, 30, W, 6, '#94A3B8');
+      r(ctx, 0, 35, W, 2, '#475569');
+      r(ctx, 88, 25, 34, 6, '#DC2626');
+      r(ctx, 90, 22, 12, 4, '#FFFFFF'); r(ctx, 90, 20, 12, 3, '#F97316');
+      r(ctx, 106, 22, 12, 4, '#FFFFFF'); r(ctx, 106, 20, 12, 3, '#EF4444');
+      // Main metallic moving conveyor belt track (kaitenzushi)
+      r(ctx, 0, 42, W, 18, '#334155');
+      r(ctx, 0, 44, W, 14, '#64748B');
+      r(ctx, 0, 56, W, 3, '#1E293B');
+      for (let x = 0; x < W; x += 12) {
+        r(ctx, x, 44, 2, 12, '#475569');
+        r(ctx, x + 5, 48, 3, 2, '#94A3B8');
+      }
+      // 5 rich sushi plates gliding along the belt
+      const drawBeltPlate = (pxX: number, rim: string, type: 'salmon' | 'tuna' | 'tamago' | 'ebi' | 'ikura') => {
+        ctx.fillStyle = rim;
+        ctx.beginPath(); ctx.ellipse(pxX, 51, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.ellipse(pxX, 49.5, 11, 4, 0, 0, Math.PI * 2); ctx.fill();
+        if (type === 'salmon') {
+          r(ctx, pxX - 7, 43, 14, 6, '#FFFFFF');
+          r(ctx, pxX - 9, 39, 18, 5, '#F97316');
+          r(ctx, pxX - 6, 40, 2, 3, '#FED7AA'); r(ctx, pxX - 1, 40, 2, 3, '#FED7AA'); r(ctx, pxX + 4, 40, 2, 3, '#FED7AA');
+        } else if (type === 'tuna') {
+          r(ctx, pxX - 7, 43, 14, 6, '#FFFFFF');
+          r(ctx, pxX - 9, 39, 18, 5, '#DC2626');
+          r(ctx, pxX - 7, 40, 14, 2, '#FCA5A5');
+        } else if (type === 'tamago') {
+          r(ctx, pxX - 7, 43, 14, 6, '#FFFFFF');
+          r(ctx, pxX - 8, 39, 16, 5, '#FACC15');
+          r(ctx, pxX - 2, 39, 4, 10, '#09090B'); // nori strap
+        } else if (type === 'ebi') {
+          r(ctx, pxX - 7, 43, 14, 6, '#FFFFFF');
+          r(ctx, pxX - 9, 40, 16, 4, '#FB7185');
+          r(ctx, pxX - 4, 40, 2, 4, '#FFFFFF'); r(ctx, pxX + 1, 40, 2, 4, '#FFFFFF');
+          r(ctx, pxX + 7, 39, 4, 5, '#EA580C'); // tail fin
+        } else {
+          r(ctx, pxX - 6, 40, 12, 9, '#09090B'); // nori cup
+          for (let ix = -4; ix <= 4; ix += 3) {
+            circle(ctx, pxX + ix, 40, 2, '#EA580C');
+            r(ctx, pxX + ix - 1, 39, 1, 1, '#FEF08A');
+          }
+        }
+      };
+      drawBeltPlate(18, '#EF4444', 'salmon');
+      drawBeltPlate(52, '#38BDF8', 'ebi');
+      drawBeltPlate(86, '#FACC15', 'tamago');
+      drawBeltPlate(120, '#22C55E', 'ikura');
+      drawBeltPlate(150, '#A855F7', 'tuna');
+      // Polished wooden dining counter foreground
+      r(ctx, 0, 60, W, 40, '#B45309');
+      r(ctx, 0, 60, W, 3, '#F59E0B');
+      for (let gx = 0; gx < W; gx += 28) r(ctx, gx, 63, 18, 2, '#92400E');
+      // Hot green tea dispenser spout + teacup
+      r(ctx, 18, 66, 6, 12, '#475569'); r(ctx, 20, 74, 4, 4, '#18181B');
+      r(ctx, 32, 72, 16, 16, '#F8FAFC'); r(ctx, 34, 74, 12, 5, '#4ADE80');
+      r(ctx, 34, 80, 12, 2, '#0284C7');
+      // Soy sauce dispenser + gari pickled ginger jar
+      r(ctx, 64, 67, 13, 21, '#18181B'); r(ctx, 64, 67, 13, 6, '#DC2626');
+      r(ctx, 68, 63, 5, 4, '#DC2626'); r(ctx, 66, 76, 9, 6, '#FEF3C7');
+      // Mini touch-screen order tablet on counter stand
+      r(ctx, 108, 66, 36, 22, '#0F172A');
+      r(ctx, 111, 69, 30, 16, '#38BDF8');
+      r(ctx, 114, 72, 10, 10, '#F97316');
+      r(ctx, 127, 72, 11, 4, '#FFFFFF');
+      r(ctx, 127, 78, 11, 4, '#FACC15');
+      r(ctx, 120, 88, 12, 6, '#334155');
       return true;
     }
     case 'vending_machine': {

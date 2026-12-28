@@ -1,5 +1,7 @@
 // Pack 4: Crisp 160x100 procedural pixel scenes for straight city road, extra body parts,
 // organs, shopping, activities, work life, daily items (incl. uwabaki & zori), actions, and weapons.
+import { drawPack5FlashcardScene } from './pixelFlashcardArtPack5';
+
 const W = 160;
 const H = 100;
 
@@ -491,14 +493,65 @@ export function drawPack4FlashcardScene(ctx: CanvasRenderingContext2D, scene: st
 
     // -------- DAILY ITEMS (日用品 - 5 new + reuse umbrella_rain) --------
     case 'item_sandal': {
-      studio(ctx, '#E0F2FE', '#BAE6FD', '#FDE047', 74);
-      // Pair of crisp bright beach flip-flop sandals
-      for (const [sx, col] of [[52, '#0284C7'], [104, '#F43F5E']] as [number, string][]) {
-        ctx.fillStyle = col;
-        ctx.beginPath(); ctx.ellipse(sx, 54, 18, 30, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(sx, 36); ctx.lineTo(sx - 12, 58); ctx.moveTo(sx, 36); ctx.lineTo(sx + 12, 58); ctx.stroke();
+      // Warm sunlit wooden boardwalk backdrop
+      r(ctx, 0, 0, W, H, '#E0F2FE');
+      r(ctx, 0, 0, W, 18, '#BAE6FD');
+      for (let py = 0; py < H; py += 20) {
+        r(ctx, 0, py, W, 2, '#93C5FD');
       }
+      // Matching anatomically contoured pair of turquoise-and-white summer flip-flops (top-down!)
+      const drawFlipFlop = (cx: number, cy: number, side: -1 | 1, rot: number) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+        // Drop shadow
+        ctx.fillStyle = 'rgba(15,23,42,0.22)';
+        ctx.beginPath();
+        ctx.moveTo(3, -29);
+        ctx.bezierCurveTo(16 * side + 3, -30, 19 * side + 3, -8, 15 * side + 3, 14);
+        ctx.bezierCurveTo(13 * side + 3, 30, -10 * side + 3, 32, -13 * side + 3, 14);
+        ctx.bezierCurveTo(-15 * side + 3, -4, -14 * side + 3, -28, 3, -29);
+        ctx.fill();
+        // Outer navy rubber sole rim
+        ctx.fillStyle = '#0369A1';
+        ctx.beginPath();
+        ctx.moveTo(0, -31);
+        ctx.bezierCurveTo(16 * side, -31, 19 * side, -9, 15 * side, 15);
+        ctx.bezierCurveTo(13 * side, 31, -10 * side, 33, -13 * side, 15);
+        ctx.bezierCurveTo(-15 * side, -6, -13 * side, -30, 0, -31);
+        ctx.fill();
+        // Inner sculpted teal footbed with subtle white wave stripe
+        ctx.fillStyle = '#06B6D4';
+        ctx.beginPath();
+        ctx.moveTo(0, -28);
+        ctx.bezierCurveTo(13 * side, -28, 15 * side, -8, 12 * side, 14);
+        ctx.bezierCurveTo(10 * side, 27, -8 * side, 29, -10 * side, 14);
+        ctx.bezierCurveTo(-12 * side, -5, -10 * side, -27, 0, -28);
+        ctx.fill();
+        // Heel pad stripe accent
+        ctx.fillStyle = '#CCFBF1';
+        ctx.fillRect(-7, 10, 14, 3);
+        ctx.fillRect(-7, 15, 14, 2);
+        // White Y-shaped thong strap & toe post
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(1 * side, -16);
+        ctx.quadraticCurveTo(10 * side, -4, 13 * side, 12);
+        ctx.moveTo(1 * side, -16);
+        ctx.quadraticCurveTo(-8 * side, -4, -10 * side, 12);
+        ctx.stroke();
+        ctx.strokeStyle = '#E0F2FE';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        // Glossy toe post button
+        circle(ctx, 1 * side, -16, 3.2, '#0284C7');
+        circle(ctx, 1 * side, -16, 1.5, '#FFFFFF');
+        ctx.restore();
+      };
+      drawFlipFlop(56, 52, -1, -0.14);
+      drawFlipFlop(104, 52, 1, 0.14);
       return true;
     }
     case 'item_zori': {
@@ -516,15 +569,75 @@ export function drawPack4FlashcardScene(ctx: CanvasRenderingContext2D, scene: st
       return true;
     }
     case 'item_uwabaki': {
-      studio(ctx, '#F1F5F9', '#E2E8F0', '#D97706', 74);
-      // Classic Japanese school indoor shoes (uwabaki): white canvas + colored rubber toe cap & elastic strap!
-      r(ctx, 28, 66, 104, 8, '#CBD5E1');
-      poly(ctx, [[30, 66], [34, 42], [58, 42], [72, 52], [114, 52], [130, 60], [130, 66]], '#FFFFFF', '#334155');
-      // Distinct bright sky-blue front rubber toe cap & top elastic band
-      poly(ctx, [[104, 52], [118, 52], [130, 60], [130, 66], [104, 66]], '#0284C7');
-      r(ctx, 64, 46, 16, 12, '#0284C7');
-      // Heel pull loop
-      r(ctx, 28, 38, 6, 10, '#0284C7');
+      // Warm Japanese wooden school hallway floor (top-down overhead shot!)
+      r(ctx, 0, 0, W, H, '#D6B07E');
+      for (let py = 0; py < H; py += 14) {
+        r(ctx, 0, py, W, 1, '#A97C4F');
+        r(ctx, (py * 3) % W, py, 2, 14, '#B98D5E');
+      }
+      const drawTopUwabaki = (cx: number, cy: number, side: -1 | 1, rot: number) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+        // Soft drop shadow on wood floor
+        ctx.fillStyle = 'rgba(40,24,10,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(3, 3, 17, 34, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Outer white rubber sole border
+        ctx.fillStyle = '#94A3B8';
+        ctx.beginPath();
+        ctx.moveTo(0, -34);
+        ctx.bezierCurveTo(15 * side, -34, 18 * side, -16, 15 * side, 16);
+        ctx.bezierCurveTo(14 * side, 32, -12 * side, 32, -14 * side, 16);
+        ctx.bezierCurveTo(-16 * side, -14, -14 * side, -34, 0, -34);
+        ctx.fill();
+        // Crisp white canvas upper body
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(0, -32);
+        ctx.bezierCurveTo(13 * side, -32, 16 * side, -14, 13 * side, 16);
+        ctx.bezierCurveTo(12 * side, 29, -10 * side, 29, -12 * side, 16);
+        ctx.bezierCurveTo(-14 * side, -12, -12 * side, -32, 0, -32);
+        ctx.fill();
+        // Sky-blue iconic rubber toe cap (clipped neatly over the front!)
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, -32);
+        ctx.bezierCurveTo(13 * side, -32, 16 * side, -14, 13 * side, 16);
+        ctx.bezierCurveTo(12 * side, 29, -10 * side, 29, -12 * side, 16);
+        ctx.bezierCurveTo(-14 * side, -12, -12 * side, -32, 0, -32);
+        ctx.clip();
+        ctx.fillStyle = '#0284C7';
+        ctx.beginPath();
+        ctx.ellipse(0, -27, 17, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#38BDF8';
+        ctx.beginPath();
+        ctx.ellipse(-2 * side, -28, 10, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Dark insole opening inside heel area
+        ctx.fillStyle = '#CBD5E1';
+        ctx.beginPath();
+        ctx.ellipse(0, 11, 9.5, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#E2E8F0';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 7.5, 13.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Cute sky-blue elastic instep band across the middle
+        ctx.fillStyle = '#0284C7';
+        ctx.fillRect(-15, -7, 30, 8);
+        ctx.fillStyle = '#7DD3FC';
+        ctx.fillRect(-15, -6, 30, 2);
+        // Tiny blue heel pull loop + name stripe
+        ctx.fillStyle = '#0284C7';
+        ctx.fillRect(-4, 26, 8, 5);
+        ctx.restore();
+        ctx.restore();
+      };
+      drawTopUwabaki(56, 51, -1, -0.08);
+      drawTopUwabaki(104, 51, 1, 0.08);
       return true;
     }
     case 'item_handkerchief': {
@@ -679,6 +792,6 @@ export function drawPack4FlashcardScene(ctx: CanvasRenderingContext2D, scene: st
     }
 
     default:
-      return false;
+      return drawPack5FlashcardScene(ctx, scene);
   }
 }
