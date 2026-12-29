@@ -22,6 +22,8 @@ import {
   DEFAULT_RPG_SAVE,
   DESTROYED_CITY_BG_CYCLE,
   MONSTER_ROSTER,
+  OBSIDIA_DRAGON_3D_BOSS,
+  SKULL_DRAGON_3D_BOSS,
   RIDER_AURAS,
   RIDER_PETS,
   RIDER_SHIELDS,
@@ -63,6 +65,7 @@ import { playRpgSfx } from '../utils/rpgAudio';
 import { speakJapanese } from '../utils/japanese';
 import { RpgWorldMap } from './RpgWorldMap';
 import { RpgCodex } from './RpgCodex';
+import { Dragon3dBossStage } from './Dragon3dBossStage';
 import { RpgGlossaryBook } from './RpgGlossaryBook';
 import { FinalVentCutscene } from './FinalVentCutscene';
 import { KanjiTriangleModal } from './KanjiTriangleModal';
@@ -259,6 +262,10 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
   const [wave, setWave] = useState<number>(1);
   const [riderHp, setRiderHp] = useState(110);
   const [riderMaxHp, setRiderMaxHp] = useState(110);
+  const [petHp, setPetHp] = useState(80);
+  const [petMaxHp, setPetMaxHp] = useState(80);
+  const [boss3dBeamTrigger, setBoss3dBeamTrigger] = useState(0);
+  const [boss3dHurtTrigger, setBoss3dHurtTrigger] = useState(0);
   const [riderSp, setRiderSp] = useState(70);
   const [riderMaxSp] = useState(70);
   const [gauge, setGauge] = useState(20);
@@ -313,6 +320,9 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
   const timeoutsRef = useRef<number[]>([]);
   const vulnerableRef = useRef(false);
   vulnerableRef.current = vulnerable;
+  const petHpRef = useRef(80);
+  petHpRef.current = petHp;
+  const lastHurtSeenRef = useRef(0);
   const activeStageRef = useRef(activeStage);
   activeStageRef.current = activeStage;
   const waveRef = useRef(wave);
@@ -401,6 +411,8 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     riderGuard: false,
     riderDefeated: false,
     riderDeathProgress: 0,
+    petHurt: 0,
+    petDefeated: false,
     activeAura: null,
     shake: 0,
     flash: 0,
@@ -477,7 +489,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     ].map((src, i) => {
       const a = new Audio(src);
       a.preload = 'auto';
-      a.loop = i < 2; // Loop both overdrive songs if duration ends; keep win-chime crisp once
+      a.loop = i === 0; // Loop only the prefer-gitar backing track; play ikuzo-heya voice & win-chime once
       a.volume = i === 0 ? 0.65 : i === 1 ? 0.92 : 0.78;
       return a;
     });
@@ -617,6 +629,7 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
 
       s.riderLunge = Math.max(0, s.riderLunge - dt * 3.8);
       s.riderHurt = Math.max(0, s.riderHurt - dt * 2.5);
+      s.petHurt = Math.max(0, (s.petHurt || 0) - dt * 2.5);
       if (s.riderDefeated) {
         s.riderDeathProgress = Math.min(1, s.riderDeathProgress + dt * 0.9);
       }
@@ -624,6 +637,10 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
       s.flash = Math.max(0, s.flash - dt * 3.6);
 
       for (const en of s.enemies) {
+        if (en.species.boss3dVariant && en.hurt > 0.92 && now - lastHurtSeenRef.current > 180) {
+          lastHurtSeenRef.current = now;
+          setBoss3dHurtTrigger((c) => c + 1);
+        }
         en.lunge = Math.max(0, en.lunge - dt * 3.8);
         en.hurt = Math.max(0, en.hurt - dt * 2.6);
         if (en.defeated) {
@@ -666,14 +683,18 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     };
   }, [isVisible, screen]);
 
-  const startWaveBattle = (stage: BossStage, waveNumber: number) => {
+  const startWaveBattle = (stage: BossStage, waveNumber: number, overrideBoss?: MonsterSpecies) => {
     clearScheduledTimers();
     if (stage.tier !== 'KANA') {
       void preloadTierLibrary(stage.tier as JlptLevel);
     }
 
-    const isBossWave = waveNumber >= stage.totalWaves;
-    const list = isBossWave ? [getBossSpecies(stage)] : shuffleWaveEnemies(stage, waveNumber);
+    const isBossWave = Boolean(overrideBoss) || waveNumber >= stage.totalWaves;
+    const list = overrideBoss
+      ? [overrideBoss]
+      : isBossWave
+      ? [getBossSpecies(stage)]
+      : shuffleWaveEnemies(stage, waveNumber);
     const visuals = buildWaveVisuals(list, isBossWave);
 
     playRpgSfx('henshin', muted);
@@ -683,6 +704,10 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     setWave(waveNumber);
     setRiderMaxHp(computedMaxHp);
     setRiderHp(computedMaxHp);
+    const calcPetMax = Math.max(85, Math.round(computedMaxHp * 0.72));
+    setPetMaxHp(calcPetMax);
+    setPetHp(calcPetMax);
+    petHpRef.current = calcPetMax;
     setRiderSp(riderMaxSp);
     setGauge(25);
     setVulnerable(false);
@@ -711,6 +736,8 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
     s.riderGuard = false;
     s.riderDefeated = false;
     s.riderDeathProgress = 0;
+    s.petHurt = 0;
+    s.petDefeated = false;
     s.activeAura = null;
     s.fx = null;
     s.shake = 0;
@@ -871,8 +898,8 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
         if (idx >= living.length) {
           schedule(() => {
             sceneRef.current.riderGuard = false;
-            // Cute Pet Auto-Heal at the start of every player turn!
-            if (activePet.healPerTurn > 0 && runningHp > 0 && runningHp < riderMaxHp) {
+            // Cute Pet Auto-Heal at the start of every player turn! (only while Pet is alive)
+            if (petHpRef.current > 0 && activePet.healPerTurn > 0 && runningHp > 0 && runningHp < riderMaxHp) {
               const healed = Math.min(riderMaxHp - runningHp, activePet.healPerTurn);
               runningHp += healed;
               setRiderHp(runningHp);
@@ -888,8 +915,8 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
               setBattleLog(`${activePet.name} healed you +${healed} HP!`);
             }
 
-            // Dragon Pet Beam Attack EVERY turn!
-            if (activePet.isDragonPet && activePet.beamAtk && runningHp > 0) {
+            // Dragon Pet Beam Attack EVERY turn! (only while Pet is alive)
+            if (petHpRef.current > 0 && activePet.isDragonPet && activePet.beamAtk && runningHp > 0) {
               const beamTarget = sceneRef.current.enemies.find((e) => !e.defeated);
               if (beamTarget) {
                 const bDmg = activePet.beamAtk;
@@ -967,12 +994,16 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
           return;
         }
 
+        const isBeamBoss = Boolean(foe.species.usesBeamAttack);
         foe.lunge = 1;
         const rawDmg = foe.species.atkBase + Math.floor(Math.random() * 4);
         const vulnMult = isVuln ? 2.5 : 1;
         const guardMult = guarding ? 0.42 : 1;
         const auraDefMult = auraActiveRef.current ? equippedAura.defMult : 1;
-        const shieldPetMult = Math.max(0.45, 1 - activeShieldBlockPct - activePet.blockBonus);
+        const shieldPetMult = Math.max(
+          0.45,
+          1 - activeShieldBlockPct - (petHpRef.current > 0 ? activePet.blockBonus : 0)
+        );
         const dmg = Math.max(
           2,
           Math.round(rawDmg * vulnMult * guardMult * auraDefMult * shieldPetMult)
@@ -980,25 +1011,68 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
 
         runningHp = Math.max(0, runningHp - dmg);
         sceneRef.current.riderHurt = 1;
-        sceneRef.current.shake = isVuln ? 1.25 : guarding ? 0.25 : 0.65;
+        sceneRef.current.shake = isBeamBoss ? 1.5 : isVuln ? 1.25 : guarding ? 0.25 : 0.65;
+        if (isBeamBoss) {
+          setBoss3dBeamTrigger((c) => c + 1);
+          sceneRef.current.fx = {
+            element: 'boss_beam',
+            color: foe.species.accentColor || '#C026D3',
+            accent: '#FFFFFF',
+            timer: 0.95,
+            duration: 0.95,
+            targets: [{ x: foe.x - 16, y: foe.y }],
+          };
+          sceneRef.current.flash = 0.35;
+          sceneRef.current.flashColor = foe.species.accentColor || '#C026D3';
+        }
         sceneRef.current.particles.push(
-          ...spawnParticles(56, 72, isVuln ? ['#DC2626', '#FEF08A', '#FFFFFF'] : ['#EF4444', '#FFFFFF'], 10, 52)
+          ...spawnParticles(56, 72, isBeamBoss ? [foe.species.accentColor, '#FFFFFF'] : isVuln ? ['#DC2626', '#FEF08A', '#FFFFFF'] : ['#EF4444', '#FFFFFF'], isBeamBoss ? 18 : 10, 58)
         );
         sceneRef.current.popups.push({
           x: 56,
           y: 44,
           vy: -38,
-          text: isVuln ? `2.5x -${dmg}!` : guarding ? `BLK -${dmg}` : `-${dmg}`,
-          color: isVuln ? '#EF4444' : guarding ? '#38BDF8' : '#FDA4AF',
-          life: 0.9,
-          maxLife: 0.9,
-          big: isVuln,
+          text: isBeamBoss ? `BEAM -${dmg}!` : isVuln ? `2.5x -${dmg}!` : guarding ? `BLK -${dmg}` : `-${dmg}`,
+          color: isBeamBoss ? '#E879F9' : isVuln ? '#EF4444' : guarding ? '#38BDF8' : '#FDA4AF',
+          life: 0.95,
+          maxLife: 0.95,
+          big: isVuln || isBeamBoss,
         });
-        playRpgSfx(guarding ? 'guard' : 'hurt', muted);
+
+        // Beam attack ALSO hits the equipped Pet companion!
+        let petLog = '';
+        if (isBeamBoss && petHpRef.current > 0) {
+          const petDmg = Math.max(4, Math.round(rawDmg * 0.65 * guardMult));
+          const nextPetHp = Math.max(0, petHpRef.current - petDmg);
+          petHpRef.current = nextPetHp;
+          setPetHp(nextPetHp);
+          sceneRef.current.petHurt = 1;
+          sceneRef.current.petDefeated = nextPetHp <= 0;
+          sceneRef.current.particles.push(
+            ...spawnParticles(22, 74, [foe.species.accentColor, '#FDA4AF', '#FFFFFF'], 12, 48)
+          );
+          sceneRef.current.popups.push({
+            x: 22,
+            y: 52,
+            vy: -34,
+            text: nextPetHp <= 0 ? 'PET KO!' : `PET -${petDmg}`,
+            color: nextPetHp <= 0 ? '#EF4444' : '#F472B6',
+            life: 1.05,
+            maxLife: 1.05,
+            big: nextPetHp <= 0,
+          });
+          petLog = nextPetHp <= 0
+            ? ` ${activePet.name} knocked out!`
+            : ` ${activePet.name} took -${petDmg} DMG!`;
+        }
+
+        playRpgSfx(isBeamBoss ? 'lightning' : guarding ? 'guard' : 'hurt', muted);
         setRiderHp(runningHp);
         setGauge((g) => Math.min(100, g + 10));
         setBattleLog(
-          isVuln
+          isBeamBoss
+            ? `${foe.species.jpName} fired BEAM (-${dmg} DMG)!${petLog}`
+            : isVuln
             ? `PENALTY 2.5×! ${foe.species.jpName} slammed you for ${dmg} DMG!`
             : guarding
             ? `Blocked ${foe.species.jpName}! (-${dmg})`
@@ -2194,6 +2268,42 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
             </button>
           </div>
 
+          {/* Direct 3D Dragon Boss Challenges (NO museum — live 3D Boss Fights!) */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const n1Lv25 =
+                  BOSS_STAGES.find((s) => s.tier === 'N1' && s.levelInTier === 25 && s.totalWaves === 5) ||
+                  BOSS_STAGES.find((s) => s.levelInTier === 25 && s.totalWaves === 5) ||
+                  BOSS_STAGES[BOSS_STAGES.length - 1];
+                startWaveBattle(n1Lv25, n1Lv25.totalWaves, SKULL_DRAGON_3D_BOSS);
+              }}
+              className="min-h-[42px] px-2.5 rounded-2xl bg-gradient-to-r from-slate-900 to-cyan-950 hover:from-slate-800 hover:to-cyan-900 border-2 border-cyan-400/75 text-cyan-100 font-extrabold text-[11px] flex items-center justify-center gap-1.5 shadow-md"
+            >
+              <Zap className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+              <span className="truncate">Skull Dragon 3D Boss</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const lv25 =
+                  BOSS_STAGES.find((s) => s.tier === 'N1' && s.levelInTier === 25 && s.totalWaves === 5) ||
+                  BOSS_STAGES.find((s) => s.levelInTier === 25 && s.totalWaves === 5) ||
+                  BOSS_STAGES[BOSS_STAGES.length - 1];
+                startWaveBattle(lv25, lv25.totalWaves, {
+                  ...OBSIDIA_DRAGON_3D_BOSS,
+                  hpBase: Math.round(OBSIDIA_DRAGON_3D_BOSS.hpBase * 15),
+                  atkBase: Math.round(OBSIDIA_DRAGON_3D_BOSS.atkBase * 3),
+                });
+              }}
+              className="min-h-[42px] px-2.5 rounded-2xl bg-gradient-to-r from-purple-950 to-fuchsia-950 hover:from-purple-900 hover:to-fuchsia-900 border-2 border-fuchsia-400/80 text-fuchsia-100 font-extrabold text-[11px] flex items-center justify-center gap-1.5 shadow-md"
+            >
+              <Flame className="w-3.5 h-3.5 text-fuchsia-300 shrink-0" />
+              <span className="truncate">Obsidia 3D (Lv.25)</span>
+            </button>
+          </div>
+
           {/* Standby Main Menu Background Picker: 5 Destroyed Cities + Savana + Per-Monster Auto */}
           <div className="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -2560,13 +2670,22 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
             </div>
             <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-zinc-300 gap-1">
               <span>SP {riderSp}/{riderMaxSp}</span>
-              <span className="text-emerald-300 truncate">
-                {activePet.name} · {activeWeapon.isTwoHanded ? '2H' : shieldEquippedActive ? `-${Math.round(activeShieldBlockPct * 100)}%` : '1H'}
+              <span className={petHp > 0 ? 'text-emerald-300 truncate' : 'text-rose-400 truncate'}>
+                {activePet.name} {petHp > 0 ? `${petHp}/${petMaxHp}` : 'KO'} · {activeWeapon.isTwoHanded ? '2H' : shieldEquippedActive ? `-${Math.round(activeShieldBlockPct * 100)}%` : '1H'}
               </span>
               <span className={gauge >= 100 ? 'text-[#FFD21E] font-bold' : ''}>
                 BELT {gauge}%
               </span>
             </div>
+            {/* Compact Pet HP bar visible when facing a 3D beam boss or after Pet takes damage */}
+            {(petHp < petMaxHp || enemiesUi.some((e) => e.species.usesBeamAttack)) && (
+              <div className="h-1.5 rounded-sm bg-zinc-800 overflow-hidden border border-zinc-700/80">
+                <div
+                  className={`h-full transition-all duration-200 ${petHp > 0 ? 'bg-pink-400' : 'bg-zinc-600'}`}
+                  style={{ width: `${Math.max(0, Math.min(100, (petHp / Math.max(1, petMaxHp)) * 100))}%` }}
+                />
+              </div>
+            )}
           </div>
 
           <div className="text-right shrink-0 pl-2 border-l border-zinc-800 flex flex-col items-end gap-1">
@@ -2592,6 +2711,24 @@ export const FlashRiderRpg: React.FC<FlashRiderRpgProps> = ({
             )}
           </div>
         </div>
+
+        {/* Live Real-Time Three.js 3D Boss View for Skull Dragon 3D & Obsidia Dragon 3D (Lv.25 Wave 5) */}
+        {(() => {
+          const boss3d = enemiesUi.find((e) => !e.defeated && e.species.boss3dVariant);
+          if (!boss3d || !boss3d.species.boss3dVariant) return null;
+          return (
+            <Dragon3dBossStage
+              variant={boss3d.species.boss3dVariant}
+              beamTrigger={boss3dBeamTrigger}
+              hurtTrigger={boss3dHurtTrigger}
+              label={boss3d.species.name}
+              jpLabel={boss3d.species.jpName}
+              hp={boss3d.hp}
+              maxHp={boss3d.maxHp}
+              heightClass="h-52 sm:h-64"
+            />
+          );
+        })()}
 
         <div className="relative rounded-xl overflow-hidden border-2 border-zinc-700 bg-black">
           <canvas

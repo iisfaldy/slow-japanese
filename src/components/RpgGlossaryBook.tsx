@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
+  ChevronsDown,
+  ChevronsUp,
   Heart,
   Lock,
   Shield,
@@ -112,8 +116,25 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
   const [selectedSkill, setSelectedSkill] = useState<RiderSkill>(RIDER_SKILLS[0]);
   const [animTime, setAnimTime] = useState(0.8);
   const previewRef = useRef<HTMLCanvasElement | null>(null);
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
   const n5Cleared = save.clearedStages.includes(35);
   const isMobile = layoutMode === 'mobile';
+
+  const scrollListBy = (delta: number) => {
+    const el = listScrollRef.current;
+    if (!el) return;
+    el.scrollBy({ top: delta, behavior: 'smooth' });
+  };
+
+  const scrollListTo = (pos: 'top' | 'bottom') => {
+    const el = listScrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: pos === 'top' ? 0 : el.scrollHeight, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    if (listScrollRef.current) listScrollRef.current.scrollTop = 0;
+  }, [tab]);
 
   // Drive live ~12fps animation for Shield Armory & Weaponry Grimoire thumbnails
   useEffect(() => {
@@ -227,6 +248,53 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
         ))}
       </div>
 
+      {/* Sticky Scroll Up / Down Control Bar for Armory, Swords, Shields, Skills, Pets & Auras */}
+      <div className="flex items-center justify-between gap-1.5 rounded-2xl bg-[#11110E] border-2 border-zinc-950 px-2.5 py-1.5 text-white">
+        <span className="text-[10px] font-extrabold text-zinc-300 uppercase tracking-wider truncate">
+          Scroll {tab}
+        </span>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => scrollListTo('top')}
+            aria-label="Scroll to top"
+            title="Top"
+            className="h-8 px-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-100 text-[10px] font-extrabold inline-flex items-center gap-0.5 active:scale-95"
+          >
+            <ChevronsUp className="w-3.5 h-3.5 text-[#FFD21E]" />
+            <span className="hidden sm:inline">Top</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollListBy(-280)}
+            aria-label="Scroll up"
+            className="h-8 px-2.5 rounded-xl bg-[#FFD21E] hover:bg-amber-300 border border-zinc-950 text-zinc-950 text-[10px] font-extrabold inline-flex items-center gap-1 active:scale-95"
+          >
+            <ArrowUp className="w-3.5 h-3.5" />
+            <span>Up</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollListBy(280)}
+            aria-label="Scroll down"
+            className="h-8 px-2.5 rounded-xl bg-[#FFD21E] hover:bg-amber-300 border border-zinc-950 text-zinc-950 text-[10px] font-extrabold inline-flex items-center gap-1 active:scale-95"
+          >
+            <ArrowDown className="w-3.5 h-3.5" />
+            <span>Down</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollListTo('bottom')}
+            aria-label="Scroll to bottom"
+            title="Bottom"
+            className="h-8 px-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-100 text-[10px] font-extrabold inline-flex items-center gap-0.5 active:scale-95"
+          >
+            <ChevronsDown className="w-3.5 h-3.5 text-[#FFD21E]" />
+            <span className="hidden sm:inline">End</span>
+          </button>
+        </div>
+      </div>
+
       {/* TAB: ARMORY (Pixel Armor Suits) */}
       {tab === 'armors' && (
         <div className="rounded-3xl bg-[#1A1625] border-2 border-zinc-950 p-3 space-y-2.5">
@@ -236,7 +304,10 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
             </h3>
             <span className="text-[10px] font-bold text-zinc-300">{activeSkin.name}</span>
           </div>
-          <div className={isMobile ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'}>
+          <div
+            ref={listScrollRef}
+            className={`${isMobile ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'} max-h-[54vh] overflow-y-auto scroll-smooth pr-1`}
+          >
             {RIDER_SKINS.map((sk) => {
               const eq = save.equippedSkinId === sk.id;
               return (
@@ -354,7 +425,10 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
             </div>
           </div>
 
-          <div className={isMobile ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'}>
+          <div
+            ref={listScrollRef}
+            className={`${isMobile ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'} max-h-[52vh] overflow-y-auto scroll-smooth pr-1`}
+          >
             {RIDER_WEAPONS.map((w) => {
               const eq = save.equippedWeaponId === w.id;
               return (
@@ -446,7 +520,10 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
               </span>
             )}
           </div>
-          <div className={isMobile ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'}>
+          <div
+            ref={listScrollRef}
+            className={`${isMobile ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'} max-h-[54vh] overflow-y-auto scroll-smooth pr-1`}
+          >
             {RIDER_SHIELDS.map((sh) => {
               const eq = save.equippedShieldId === sh.id;
               return (
@@ -500,7 +577,10 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
             <span className="text-[10px] font-bold text-zinc-300">Tap any icon to inspect</span>
           </div>
 
-          <div className="grid grid-cols-5 sm:grid-cols-8 gap-1.5">
+          <div
+            ref={listScrollRef}
+            className="grid grid-cols-5 sm:grid-cols-8 gap-1.5 max-h-[46vh] overflow-y-auto scroll-smooth pr-1"
+          >
             {RIDER_SKILLS.map((sk) => {
               const sel = selectedSkill.id === sk.id;
               return (
@@ -575,7 +655,10 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
             </h3>
             <span className="text-[10px] font-bold text-emerald-300">{activePet.perkLabel}</span>
           </div>
-          <div className={isMobile ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'}>
+          <div
+            ref={listScrollRef}
+            className={`${isMobile ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'} max-h-[54vh] overflow-y-auto scroll-smooth pr-1`}
+          >
             {RIDER_PETS.map((pet) => {
               const eq = save.equippedPetId === pet.id;
               return (
@@ -629,7 +712,10 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
             </h3>
             <span className="text-[10px] font-bold text-amber-300">{equippedAura.jpName}</span>
           </div>
-          <div className={isMobile ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'}>
+          <div
+            ref={listScrollRef}
+            className={`${isMobile ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'} max-h-[54vh] overflow-y-auto scroll-smooth pr-1`}
+          >
             {RIDER_AURAS.map((au) => {
               const eq = save.equippedAuraId === au.id;
               return (

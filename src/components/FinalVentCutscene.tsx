@@ -734,6 +734,132 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
         return;
       }
 
+      // Shared iconic opening zoom-in character + move name cut-in for custom overdrives (blackhole_singularity .. astral_portal_armada)
+      const drawHdCharacterIntro = () => {
+        if (t >= 1.18) return;
+        const p = Math.min(1, t / 1.0);
+        const fadeOut = t > 0.96 ? Math.max(0, 1 - (t - 0.96) / 0.22) : 1;
+        ctx.save();
+        ctx.globalAlpha = fadeOut;
+
+        // Deep dramatic themed gradient backdrop
+        const introBg = ctx.createLinearGradient(0, 0, 0, HD_CH);
+        introBg.addColorStop(0, skyTop);
+        introBg.addColorStop(0.55, skyMid);
+        introBg.addColorStop(1, skyBot);
+        ctx.fillStyle = introBg;
+        ctx.fillRect(0, 0, HD_CW, HD_CH);
+
+        // Diagonal anime speedlines
+        ctx.save();
+        ctx.globalAlpha = fadeOut * 0.45;
+        for (let i = 0; i < 28; i++) {
+          const ly = ((i * 23 + t * 180) % (HD_CH + 60)) - 30;
+          const lw = 110 + ((i * 53) % 190);
+          const lx = ((i * 97 + t * (920 + (i % 4) * 180)) % (HD_CW + lw)) - lw;
+          ctx.fillStyle = i % 3 === 0 ? cBright : cSec;
+          ctx.fillRect(Math.round(lx), Math.round(ly), lw, i % 5 === 0 ? 3 : 2);
+        }
+        ctx.restore();
+
+        // Giant watermark kanji behind zoomed-in Rider
+        ctx.save();
+        ctx.globalAlpha = fadeOut * (0.2 + Math.sin(p * Math.PI) * 0.14);
+        ctx.fillStyle = cBright;
+        ctx.font = 'bold 210px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(skill.kanji.slice(0, 1), HD_CW * 0.69, HD_CH * 0.48);
+        ctx.restore();
+
+        // Expanding aura rings around Rider bust
+        const cx = HD_CW * 0.42;
+        const cy = HD_CH * 0.52;
+        for (let r = 0; r < 3; r++) {
+          const wave = (t * 1.85 + r * 0.33) % 1;
+          ctx.save();
+          ctx.globalAlpha = fadeOut * (1 - wave) * 0.85;
+          ctx.strokeStyle = r % 2 === 0 ? cSec : cBright;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 56 + wave * 170, 30 + wave * 92, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Dramatic zoomed-in Rider portrait sprite
+        const camScale = lerp(3.35, 4.25, easeOutCubic(p));
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(Math.round(cx), Math.round(cy + 58));
+        ctx.scale(camScale, camScale);
+        drawRiderSprite(ctx, 0, -18, skin, weapon, t * 0.55, { aura, shield, eyeSwordMode });
+        ctx.restore();
+
+        // Glowing Belt ignition core + additive burst
+        const beltGlow = ctx.createRadialGradient(cx, cy + 28, 4, cx, cy + 28, 72);
+        beltGlow.addColorStop(0, 'rgba(255,255,255,0.94)');
+        beltGlow.addColorStop(0.45, cSec);
+        beltGlow.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = beltGlow;
+        ctx.fillRect(cx - 76, cy - 48, 152, 152);
+        ctx.restore();
+
+        // Crisp electric arcs radiating from Belt core
+        const bolts: [number, number][] = [
+          [cx - 135, cy - 34],
+          [cx + 148, cy - 22],
+        ];
+        ctx.save();
+        ctx.strokeStyle = cBright;
+        ctx.lineWidth = 3;
+        for (let b = 0; b < bolts.length; b++) {
+          const [tx, ty] = bolts[b];
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + 28);
+          for (let s = 1; s < 6; s++) {
+            const frac = s / 6;
+            const jx = Math.sin(t * 95 + s * 7.3 + b * 4) * 18;
+            const jy = Math.cos(t * 88 + s * 5.1 + b * 3) * 16;
+            ctx.lineTo(lerp(cx, tx, frac) + jx, lerp(cy + 28, ty, frac) + jy);
+          }
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Sliding Move Name & Kanji Introduction Banner
+        const barX = Math.round(lerp(-420, 32, easeOutCubic(Math.min(1, p * 2.5))));
+        const barY = HD_CH - 102;
+        ctx.fillStyle = 'rgba(0,0,0,0.88)';
+        ctx.fillRect(barX, barY, 440, 62);
+        ctx.fillStyle = cSec;
+        ctx.fillRect(barX, barY, 10, 62);
+        ctx.fillRect(barX, barY + 60, 440, 3);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 17px "Silkscreen", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('OVERDRIVE', barX + 22, barY + 26);
+        ctx.fillStyle = cBright;
+        ctx.font = 'bold 20px "Noto Sans JP", sans-serif';
+        ctx.fillText(`${skill.kanji}  ${skill.name.toUpperCase()}`, barX + 22, barY + 50);
+
+        // Opening white flash & reveal transition flash into full scene
+        if (t < 0.14) {
+          ctx.fillStyle = `rgba(255,255,255,${(1 - t / 0.14) * 0.85})`;
+          ctx.fillRect(0, 0, HD_CW, HD_CH);
+        } else if (t > 0.94 && t < 1.18) {
+          const ft = 1 - Math.abs((t - 1.04) / 0.14);
+          ctx.fillStyle = `rgba(255,255,255,${Math.max(0, ft) * 0.72})`;
+          ctx.fillRect(0, 0, HD_CW, HD_CH);
+        }
+
+        ctx.restore();
+      };
+
       if (isCustom20) {
         renderCustomOverdrive20({
           kind,
@@ -748,6 +874,7 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
           enemy,
           eyeSwordMode,
         });
+        drawHdCharacterIntro();
         rafId = requestAnimationFrame(render);
         return;
       }
@@ -766,6 +893,7 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
           enemy,
           eyeSwordMode,
         });
+        drawHdCharacterIntro();
         rafId = requestAnimationFrame(render);
         return;
       }

@@ -616,7 +616,7 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
       {examsList.length > 0 && (
         <div className="space-y-3">
           <h3 className="text-sm font-bold text-zinc-900">
-            Archived Open Exams ({examsList.length} Papers)
+            Archived Open Exams &amp; Legal Mock Series ({examsList.length} Papers)
           </h3>
           <div className={`grid gap-3 ${isMobile ? 'grid-cols-1' : 'grid-cols-2 lg:grid-cols-3'}`}>
             {examsList

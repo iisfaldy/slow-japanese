@@ -652,6 +652,8 @@ export interface MonsterSpecies {
   badgeChar?: string;
   dragonVariant?: DragonVariant;
   hornStyle?: HornStyle;
+  boss3dVariant?: 'skull' | 'obsidia';
+  usesBeamAttack?: boolean;
   lore: string;
   guaranteedDropId?: string;
 }
@@ -5249,8 +5251,69 @@ ALL_RAW_ISLANDS.forEach((raw, idx) => {
   }
 });
 
-// Expanded Bestiary Roster across KANA → N1 (Chapters I, II & III)!
-export const MONSTER_ROSTER: MonsterSpecies[] = [...GENERATED_MOBS, ...GENERATED_BOSSES];
+// Museum-Grade Anatomical 3D Skull Dragon Boss (NO museum page — live 3D Boss Fight!)
+export const SKULL_DRAGON_3D_BOSS: MonsterSpecies = {
+  id: 'boss-skull-dragon-3d',
+  kind: 'dragon',
+  name: 'Skull Dragon 3D',
+  jpName: '白骨龍・極',
+  romaji: 'hakkotsu ryuu kiwami',
+  meaning: 'Ancient Anatomical Bone Dragon Boss',
+  tier: 'N1',
+  islandId: 99,
+  areaId: 999,
+  regionIndex: 5,
+  isBoss: true,
+  hpBase: 14500,
+  atkBase: 148,
+  weakness: 'lightning',
+  primaryColor: '#E9DEC8',
+  secondaryColor: '#9E8D70',
+  accentColor: '#38BDF8',
+  badgeChar: '骨',
+  dragonVariant: 'frost',
+  hornStyle: 'twin_curved',
+  boss3dVariant: 'skull',
+  usesBeamAttack: true,
+  lore: 'Anatomically sculpted ancient skeletal dragon with ringed lyre horns, thoracic ribcage, bony wings, and spectral beam breath.',
+  guaranteedDropId: 'heart-dragon',
+};
+
+// Final Stage Level 25 Wave 5 Boss: 3D Obsidia Bull Dragon (15× HP, 3× ATK, Beam hits Rider + Pet!)
+export const OBSIDIA_DRAGON_3D_BOSS: MonsterSpecies = {
+  id: 'boss-obsidia-dragon-3d',
+  kind: 'dragon',
+  name: 'Obsidia Dragon 3D',
+  jpName: '黒曜牛龍・極',
+  romaji: 'kokuyou gyuuryuu kiwami',
+  meaning: 'Obsidian Bull Dragon Final Boss',
+  tier: 'N1',
+  islandId: 100,
+  areaId: 1000,
+  regionIndex: 5,
+  isBoss: true,
+  hpBase: 1800,
+  atkBase: 64,
+  weakness: 'lightning',
+  primaryColor: '#221436',
+  secondaryColor: '#0E061A',
+  accentColor: '#C026D3',
+  badgeChar: '黒',
+  dragonVariant: 'horned',
+  hornStyle: 'twin_curved',
+  boss3dVariant: 'obsidia',
+  usesBeamAttack: true,
+  lore: 'Final Stage Level 25 Wave 5 sovereign. 15× HP, 3× ATK, unleashing devastating obsidian energy beams that hit both Rider and Pet.',
+  guaranteedDropId: 'heart-dragon',
+};
+
+// Expanded Bestiary Roster across KANA → N1 (Chapters I, II & III) + 3D Dragon Bosses!
+export const MONSTER_ROSTER: MonsterSpecies[] = [
+  ...GENERATED_MOBS,
+  ...GENERATED_BOSSES,
+  OBSIDIA_DRAGON_3D_BOSS,
+  SKULL_DRAGON_3D_BOSS,
+];
 
 export const GLOSSARY_KANJI: { char: string; reading: string; meaning: string; color: string }[] = [
   { char: '火', reading: 'hi / ka', meaning: 'Fire', color: '#F97316' },
@@ -5300,6 +5363,21 @@ export function getBossSpecies(stage: BossStage): MonsterSpecies {
     MONSTER_ROSTER.find((m) => m.id === stage.bossSpeciesId) ||
     MONSTER_ROSTER.find((m) => m.isBoss && m.islandId === stage.islandId) ||
     GENERATED_BOSSES[0];
+
+  // Final stage Level 25 Wave 5 boss fight spawns 3D Obsidia Dragon with 15× HP and 3× ATK + Beam attack!
+  if (stage.levelInTier === 25 && stage.totalWaves === 5) {
+    return {
+      ...OBSIDIA_DRAGON_3D_BOSS,
+      id: `obsidia-lv25-${stage.id}`,
+      tier: stage.tier,
+      islandId: stage.islandId,
+      areaId: stage.id,
+      regionIndex: stage.regionIndex,
+      hpBase: Math.round(base.hpBase * stage.hpScale * 15),
+      atkBase: Math.round(base.atkBase * stage.atkScale * 3),
+    };
+  }
+
   return {
     ...base,
     hpBase: Math.round(base.hpBase * stage.hpScale),

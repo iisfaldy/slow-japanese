@@ -52,6 +52,7 @@ export interface ActiveFx {
     | 'shinryu'
     | 'jouki'
     | 'pet_beam'
+    | 'boss_beam'
     | 'arrow'
     | 'spear_thrust';
   kanji?: string;
@@ -93,6 +94,8 @@ export interface BattleSceneState {
   riderGuard: boolean;
   riderDefeated: boolean;
   riderDeathProgress: number; // 0..1 animated collapse sequence
+  petHurt?: number;
+  petDefeated?: boolean;
   activeAura: RiderAura | null;
   shake: number;
   flash: number;
@@ -4759,6 +4762,48 @@ export function drawActiveFx(ctx: CanvasRenderingContext2D, fx: ActiveFx) {
     return;
   }
 
+  // Boss 3D Energy Beam sweeping across BOTH Rider (56, 68) AND Pet (22, 74)!
+  if (fx.element === 'boss_beam' && fx.targets.length > 0) {
+    const src = fx.targets[0];
+    const alpha = Math.max(0, 1 - Math.max(0, (t - 0.62) / 0.38));
+    const width = (1 - t * 0.3) * 14;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // Outer sweeping beam cone from boss to Rider + Pet
+    ctx.strokeStyle = fx.color;
+    ctx.lineWidth = Math.max(5, width + 10);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(src.x, src.y - 10);
+    ctx.lineTo(18, 72);
+    ctx.stroke();
+    // Bright white-hot core
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = Math.max(2, width * 0.55);
+    ctx.beginPath();
+    ctx.moveTo(src.x, src.y - 10);
+    ctx.lineTo(18, 72);
+    ctx.stroke();
+    // Impact shockwave bursts at BOTH Rider & Pet!
+    for (const [ix, iy] of [
+      [56, 68],
+      [22, 74],
+    ]) {
+      ctx.fillStyle = fx.color;
+      ctx.globalAlpha = alpha * 0.72;
+      ctx.beginPath();
+      ctx.arc(ix, iy, Math.max(4, (1 - t * 0.35) * 24), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(ix, iy, Math.max(2, (1 - t * 0.55) * 12), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
   // UPGRADED FULL-ARENA ELEMENTAL AoE EFFECTS
   if (fx.element === 'water' || fx.element === 'river') {
     const waveX = Math.min(RPG_W + 30, 32 + t * (RPG_W + 50));
@@ -4946,9 +4991,24 @@ export function renderBattleScene(ctx: CanvasRenderingContext2D, state: BattleSc
 
   drawStageBackground(ctx, state.stage, state.time, state.bgOverride);
 
-  // Cute pixel Pet companion following right beside the Rider!
+  // Cute pixel Pet companion following right beside the Rider! (dimmed when KO, flashes when hit by beam!)
   if (state.pet) {
-    drawPetSprite(ctx, 22, 74, state.pet, state.time);
+    ctx.save();
+    if (state.petDefeated) {
+      ctx.globalAlpha = 0.4;
+      ctx.translate(22, 79);
+      ctx.rotate(-0.45);
+      drawPetSprite(ctx, 0, 0, state.pet, 0);
+    } else if ((state.petHurt || 0) > 0) {
+      ctx.translate(-Math.round((state.petHurt || 0) * 5), 0);
+      drawPetSprite(ctx, 22, 74, state.pet, state.time);
+      ctx.globalAlpha = Math.min(0.75, (state.petHurt || 0) * 0.8);
+      ctx.fillStyle = '#F43F5E';
+      ctx.fillRect(10, 62, 24, 24);
+    } else {
+      drawPetSprite(ctx, 22, 74, state.pet, state.time);
+    }
+    ctx.restore();
   }
 
   // Draw Rider hero with armory skin, shield, 2H/Ganjang/3-Mode Eye Blade, death collapse & Aura!

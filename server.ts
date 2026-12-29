@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import kuromoji from 'kuromoji';
 import { kanaToRomaji, normalizeJapaneseForTts } from './src/utils/japanese.ts';
+import { LEGAL_JLPT_MOCK_EXAMS } from './src/data/legalJlptMockExams.ts';
 
 dotenv.config();
 
@@ -1046,10 +1047,16 @@ async function startServer() {
       }
 
       if (source === 'exams' || source === 'all') {
-        const openExams = await fetchJsonCached<Record<string, any>>('yentownj:open-exams', [
-          'https://raw.githubusercontent.com/yentownj/jlpt-study-guide/main/data/open-exams.json',
-        ]);
-        for (const [examKey, exam] of Object.entries(openExams)) {
+        let openExams: Record<string, any> = {};
+        try {
+          openExams = await fetchJsonCached<Record<string, any>>('yentownj:open-exams', [
+            'https://raw.githubusercontent.com/yentownj/jlpt-study-guide/main/data/open-exams.json',
+          ]);
+        } catch {
+          openExams = {};
+        }
+        const mergedExams: Record<string, any> = { ...LEGAL_JLPT_MOCK_EXAMS, ...openExams };
+        for (const [examKey, exam] of Object.entries(mergedExams)) {
           if (examIdFilter && examKey !== examIdFilter) continue;
           if (requestedLevel !== 'ALL' && exam.level !== requestedLevel) continue;
           const sections = exam.sections || [];
@@ -1064,10 +1071,11 @@ async function startServer() {
             ) {
               return;
             }
+            const isLegalMock = Boolean(exam.isOriginalLegal);
             results.push({
               id: `exam-${examKey}-${q.n ?? idx}`,
               level: exam.level,
-              source: 'open-exams',
+              source: isLegalMock ? 'legal-mock' : 'open-exams',
               examId: examKey,
               sectionTitle,
               question: q.prompt,
@@ -1097,13 +1105,19 @@ async function startServer() {
     }
   });
 
-  // 7. Open-Exams Archive Index (yentownj/jlpt-study-guide)
+  // 7. Open-Exams Archive Index (yentownj/jlpt-study-guide + original legal 2025-2026 mock series)
   app.get('/api/opensource/open-exams', async (_req, res) => {
     try {
-      const openExams = await fetchJsonCached<Record<string, any>>('yentownj:open-exams', [
-        'https://raw.githubusercontent.com/yentownj/jlpt-study-guide/main/data/open-exams.json',
-      ]);
-      const exams = Object.values(openExams).map((e: any) => {
+      let openExams: Record<string, any> = {};
+      try {
+        openExams = await fetchJsonCached<Record<string, any>>('yentownj:open-exams', [
+          'https://raw.githubusercontent.com/yentownj/jlpt-study-guide/main/data/open-exams.json',
+        ]);
+      } catch {
+        openExams = {};
+      }
+      const mergedExams: Record<string, any> = { ...LEGAL_JLPT_MOCK_EXAMS, ...openExams };
+      const exams = Object.values(mergedExams).map((e: any) => {
         const sections = e.sections || [];
         const validCount = Array.isArray(e.questions)
           ? e.questions.filter((q: any) => {

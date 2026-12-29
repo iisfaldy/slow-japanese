@@ -128,11 +128,66 @@ function makeJukugo(
   return {
     question,
     answer,
-    hint: `${level} Jukugo · Read in ひらがな`,
+    hint: `${level} 熟語 · Read in ひらがな`,
     speakText: answer,
     detail: { kanji: question, reading: answer, romaji, meaningId, jlpt: level, usage, exampleJp, exampleRomaji, exampleId },
   };
 }
+
+function makeVerb(
+  level: JlptLevel,
+  question: string,
+  answer: string,
+  romaji: string,
+  meaningId: string,
+  usage: string,
+  exampleJp: string,
+  exampleRomaji: string,
+  exampleId: string
+): PromptEntry {
+  return {
+    question,
+    answer,
+    hint: `${level} 動詞 · Read in ひらがな`,
+    speakText: answer,
+    detail: { kanji: question, reading: answer, romaji, meaningId, jlpt: level, usage, exampleJp, exampleRomaji, exampleId },
+  };
+}
+
+function makeSingleWord(
+  level: JlptLevel,
+  question: string,
+  answer: string,
+  romaji: string,
+  meaningId: string,
+  usage: string,
+  exampleJp: string,
+  exampleRomaji: string,
+  exampleId: string
+): PromptEntry {
+  return {
+    question,
+    answer,
+    hint: `${level} 単語 · Read in ひらがな`,
+    speakText: answer,
+    detail: { kanji: question, reading: answer, romaji, meaningId, jlpt: level, usage, exampleJp, exampleRomaji, exampleId },
+  };
+}
+
+// Only allow standalone single kanji that function as real, concrete standalone words in everyday Japanese
+const STANDALONE_CONTEXT_KANJI = new Set<string>([
+  '港', '浜', '海', '山', '川', '島', '湖', '池', '沼', '潟', '湾', '岸', '岬', '丘', '坂', '谷', '滝', '泉',
+  '森', '林', '木', '草', '花', '桜', '空', '雲', '雨', '雪', '風', '波', '嵐', '雷', '炎', '火', '水', '氷',
+  '光', '影', '闇', '星', '月', '石', '岩', '砂', '鉄', '金', '銀', '銅', '宝', '剣', '盾', '弓', '矢', '鎧',
+  '鏡', '扉', '鍵', '船', '車', '駅', '町', '村', '国', '都', '家', '店', '道', '橋', '城', '塔', '門', '窓',
+  '庭', '畑', '田', '魚', '鳥', '犬', '猫', '馬', '牛', '羊', '鹿', '虎', '狼', '熊', '竜', '龍', '蛇', '亀',
+  '鬼', '神', '王', '心', '魂', '命', '夢', '愛', '声', '歌', '音', '色', '力', '技', '旅', '戦', '春', '夏',
+  '秋', '冬', '朝', '昼', '夜', '晩', '米', '麦', '茶', '酒', '塩', '薬', '紙', '筆', '本', '服', '靴', '傘',
+  '時計', '皿', '箱', '糸', '縄', '網', '鐘', '笛', '太鼓', '翼', '牙', '爪', '角', '霧', '露', '虹', '霜',
+]);
+
+const VERB_OKURIGANA_RE = /^[\u4e00-\u9faf]+[\u3041-\u3096]+$/;
+const VERB_ENDING_RE = /[うくぐすつぬぶむる]$/;
 
 // Curated Jukugo reading banks with full Indonesian meanings, romaji & example sentences
 const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
@@ -181,6 +236,21 @@ const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
     makeJukugo('N5', '両親', 'りょうしん', 'ryoushin', 'Kedua orang tua', 'Ayah dan ibu.', '両親にプレゼントを贈ります。', 'Ryoushin ni purezento wo okurimasu.', 'Memberi hadiah untuk orang tua.'),
     makeJukugo('N5', '食べ物', 'たべもの', 'tabemono', 'Makanan', 'Kata benda.', '好きな食べ物は何ですか。', 'Suki na tabemono wa nan desu ka.', 'Apa makanan kesukaanmu?'),
     makeJukugo('N5', '飲み物', 'のみもの', 'nomimono', 'Minuman', 'Kata benda.', '冷たい飲み物をください。', 'Tsumetai nomimono wo kudasai.', 'Tolong berikan minuman dingin.'),
+    makeVerb('N5', '食べる', 'たべる', 'taberu', 'Makan', 'Kata kerja golongan 2 (ichidan).', '朝ごはんを食べる。', 'Asagohan wo taberu.', 'Makan sarapan.'),
+    makeVerb('N5', '飲む', 'のむ', 'nomu', 'Minum', 'Kata kerja golongan 1 (godan).', '水をたくさん飲む。', 'Mizu wo takusan nomu.', 'Minum banyak air.'),
+    makeVerb('N5', '行く', 'いく', 'iku', 'Pergi', 'Kata kerja golongan 1 (godan).', '毎日学校へ行く。', 'Mainichi gakkou e iku.', 'Pergi ke sekolah setiap hari.'),
+    makeVerb('N5', '来る', 'くる', 'kuru', 'Datang', 'Kata kerja tidak beraturan.', '友達が家に来る。', 'Tomodachi ga ie ni kuru.', 'Teman datang ke rumah.'),
+    makeVerb('N5', '見る', 'みる', 'miru', 'Melihat / Menonton', 'Kata kerja golongan 2.', '夜空の星を見る。', 'Yozora no hoshi wo miru.', 'Melihat bintang di langit malam.'),
+    makeVerb('N5', '聞く', 'きく', 'kiku', 'Mendengar / Bertanya', 'Kata kerja golongan 1.', '音楽を聞きながら歩く。', 'Ongaku wo kikinagara aruku.', 'Berjalan sambil mendengar musik.'),
+    makeVerb('N5', '読む', 'よむ', 'yomu', 'Membaca', 'Kata kerja golongan 1.', '図書館で本を読む。', 'Toshokan de hon wo yomu.', 'Membaca buku di perpustakaan.'),
+    makeVerb('N5', '書く', 'かく', 'kaku', 'Menulis', 'Kata kerja golongan 1.', 'ノートに漢字を書く。', 'Nooto ni kanji wo kaku.', 'Menulis kanji di buku catatan.'),
+    makeVerb('N5', '話す', 'はなす', 'hanasu', 'Berbicara', 'Kata kerja golongan 1.', '日本語で話す。', 'Nihongo de hanasu.', 'Berbicara dalam bahasa Jepang.'),
+    makeVerb('N5', '買う', 'かう', 'kau', 'Membeli', 'Kata kerja golongan 1.', '駅で切符を買う。', 'Eki de kippu wo kau.', 'Membeli tiket di stasiun.'),
+    makeVerb('N5', '歩く', 'あるく', 'aruku', 'Berjalan kaki', 'Kata kerja golongan 1.', '港の近くを歩く。', 'Minato no chikaku wo aruku.', 'Berjalan di dekat pelabuhan.'),
+    makeVerb('N5', '泳ぐ', 'およぐ', 'oyogu', 'Berenang', 'Kata kerja golongan 1.', '夏に海で泳ぐ。', 'Natsu ni umi de oyogu.', 'Berenang di laut saat musim panas.'),
+    makeSingleWord('N5', '港', 'みなと', 'minato', 'Pelabuhan', 'Kanji tunggal yang langsung bermakna utuh.', '港に大きな船が来た。', 'Minato ni ookina fune ga kita.', 'Kapal besar tiba di pelabuhan.'),
+    makeSingleWord('N5', '浜', 'はま', 'hama', 'Pantai berpasir / Pesisir', 'Kanji tunggal yang langsung dipakai sebagai kata benda.', '朝の浜はとても静かだ。', 'Asa no hama wa totemo shizuka da.', 'Pantai di pagi hari sangat tenang.'),
+    makeSingleWord('N5', '橋', 'はし', 'hashi', 'Jembatan', 'Kanji tunggal yang berdiri sendiri.', '長い橋を渡ります。', 'Nagai hashi wo watarimasu.', 'Menyeberangi jembatan panjang.'),
   ],
   N4: [
     makeJukugo('N4', '台風', 'たいふう', 'taifuu', 'Topan / Angin taifun', 'Istilah cuaca musim gugur di Jepang.', '台風が近づいています。', 'Taifuu ga chikazuite imasu.', 'Topan sedang mendekat.'),
@@ -219,6 +289,19 @@ const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
     makeJukugo('N4', '失敗', 'しっぱい', 'shippai', 'Gagal / Kegagalan', 'Kata benda / suru-verb.', '失敗から多くを学びます。', 'Shippai kara ooku wo manabimasu.', 'Belajar banyak dari kegagalan.'),
     makeJukugo('N4', '利用', 'りよう', 'riyou', 'Pemanfaatan / Menggunakan', 'Kata benda / suru-verb.', '毎日電車を利用します。', 'Mainichi densha wo riyou shimasu.', 'Setiap hari menggunakan kereta.'),
     makeJukugo('N4', '予約', 'よやく', 'yoyaku', 'Pemesanan / Reservasi', 'Kata benda / suru-verb.', 'ホテルを予約しました。', 'Hoteru wo yoyaku shimashita.', 'Sudah memesan kamar hotel.'),
+    makeVerb('N4', '運ぶ', 'はこぶ', 'hakobu', 'Mengangkut / Membawa', 'Kata kerja golongan 1.', '荷物を船へ運ぶ。', 'Nimotsu wo fune e hakobu.', 'Mengangkut barang ke kapal.'),
+    makeVerb('N4', '集める', 'あつめる', 'atsumeru', 'Mengumpulkan', 'Kata kerja golongan 2 (transitif).', '珍しい魚を集める。', 'Mezurashii sakana wo atsumeru.', 'Mengumpulkan ikan langka.'),
+    makeVerb('N4', '調べる', 'しらべる', 'shiraberu', 'Memeriksa / Meneliti', 'Kata kerja golongan 2.', '辞書で意味を調べる。', 'Jisho de imi wo shiraberu.', 'Mencari arti di kamus.'),
+    makeVerb('N4', '届ける', 'とどける', 'todokeru', 'Mengantar / Menyampaikan', 'Kata kerja golongan 2.', '手紙を友達に届ける。', 'Tegami wo tomodachi ni todokeru.', 'Mengantar surat kepada teman.'),
+    makeVerb('N4', '決める', 'きめる', 'kimeru', 'Memutuskan', 'Kata kerja golongan 2.', '次の目的地を決める。', 'Tsugi no mokutekichi wo kimeru.', 'Memutuskan tujuan berikutnya.'),
+    makeVerb('N4', '守る', 'まもる', 'mamoru', 'Melindungi / Mematuhi', 'Kata kerja golongan 1.', '仲間と村を守る。', 'Nakama to mura wo mamoru.', 'Melindungi desa bersama rekan.'),
+    makeVerb('N4', '渡る', 'わたる', 'wataru', 'Menyeberang', 'Kata kerja golongan 1.', '海の橋を渡る。', 'Umi no hashi wo wataru.', 'Menyeberangi jembatan laut.'),
+    makeVerb('N4', '進む', 'すすむ', 'susumu', 'Maju / Melangkah', 'Kata kerja golongan 1.', '光の方へ進む。', 'Hikari no hou e susumu.', 'Melangkah maju ke arah cahaya.'),
+    makeVerb('N4', '残る', 'のこる', 'nokoru', 'Tersisa', 'Kata kerja golongan 1.', '心に記憶が残る。', 'Kokoro ni kioku ga nokoru.', 'Kenangan tersisa di hati.'),
+    makeVerb('N4', '届く', 'とどく', 'todoku', 'Sampai / Terkirim', 'Kata kerja golongan 1 (intransitif).', '荷物が家に届く。', 'Nimotsu ga ie ni todoku.', 'Paket sampai di rumah.'),
+    makeVerb('N4', '選ぶ', 'えらぶ', 'erabu', 'Memilih', 'Kata kerja golongan 1.', '好きな道具を選ぶ。', 'Suki na dougu wo erabu.', 'Memilih perlengkapan kesukaan.'),
+    makeSingleWord('N4', '岬', 'みさき', 'misaki', 'Tanjung', 'Kanji tunggal geografis yang utuh.', '岬の先に灯台がある。', 'Misaki no saki ni toudai ga aru.', 'Ada mercusuar di ujung tanjung.'),
+    makeSingleWord('N4', '湾', 'わん', 'wan', 'Teluk', 'Kanji tunggal geografis yang utuh.', '穏やかな湾で釣りをする。', 'Odayaka na wan de tsuri wo suru.', 'Memancing di teluk yang tenang.'),
   ],
   N3: [
     makeJukugo('N3', '勝利', 'しょうり', 'shouri', 'Kemenangan', 'Kata benda / suru-verb.', 'チームが勝利をつかんだ。', 'Chiimu ga shouri wo tsukanda.', 'Tim berhasil meraih kemenangan.'),
@@ -256,6 +339,17 @@ const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
     makeJukugo('N3', '解決', 'かいけつ', 'kaiketsu', 'Penyelesaian / Solusi', 'Kata benda / suru-verb.', '問題を早く解決しよう。', 'Mondai wo hayaku kaiketsu shiyou.', 'Mari segera selesaikan masalahnya.'),
     makeJukugo('N3', '変化', 'へんか', 'henka', 'Perubahan', 'Kata benda / suru-verb.', '季節の変化を感じる。', 'Kisetsu no henka wo kanjiru.', 'Merasakan perubahan musim.'),
     makeJukugo('N3', '状況', 'じょうきょう', 'joukyou', 'Situasi / Kondisi', 'Kata benda.', '今の状況を説明する。', 'Ima no joukyou wo setsumei suru.', 'Menjelaskan situasi saat ini.'),
+    makeVerb('N3', '戦う', 'たたかう', 'tatakau', 'Bertarung / Berjuang', 'Kata kerja golongan 1.', '最後まで全力で戦う。', 'Saigo made zenryoku de tatakau.', 'Bertarung sekuat tenaga hingga akhir.'),
+    makeVerb('N3', '信じる', 'しんじる', 'shinjiru', 'Mempercayai', 'Kata kerja golongan 2.', '自分の力を信じる。', 'Jibun no chikara wo shinjiru.', 'Mempercayai kekuatan diri sendiri.'),
+    makeVerb('N3', '気づく', 'きづく', 'kizuku', 'Menyadari', 'Kata kerja golongan 1.', '敵の罠に気づく。', 'Teki no wana ni kizuku.', 'Menyadari jebakan musuh.'),
+    makeVerb('N3', '支える', 'ささえる', 'sasaeru', 'Menopang / Mendukung', 'Kata kerja golongan 2.', '互いに支え合って進む。', 'Tagai ni sasaeatte susumu.', 'Maju saling menopang satu sama lain.'),
+    makeVerb('N3', '乗り越える', 'のりこえる', 'norikoeru', 'Mengatasi / Melewati rintangan', 'Kata kerja majemuk.', '困難を乗り越える。', 'Konnan wo norikoeru.', 'Mengatasi kesulitan.'),
+    makeVerb('N3', '求める', 'もとめる', 'motomeru', 'Mencari / Meminta', 'Kata kerja golongan 2.', '本当の答えを求める。', 'Hontou no kotae wo motomeru.', 'Mencari jawaban yang sebenarnya.'),
+    makeVerb('N3', '響く', 'ひびく', 'hibiku', 'Bergema', 'Kata kerja golongan 1.', '雷の音が空に響く。', 'Kaminari no oto ga sora ni hibiku.', 'Suara petir bergema di langit.'),
+    makeVerb('N3', '失う', 'うしなう', 'ushinau', 'Kehilangan', 'Kata kerja golongan 1.', '希望を失わずに進む。', 'Kibou wo ushinawazu ni susumu.', 'Melangkah maju tanpa kehilangan harapan.'),
+    makeVerb('N3', '導く', 'みちびく', 'michibiku', 'Membimbing / Memimpin', 'Kata kerja golongan 1.', '仲間を勝利へ導く。', 'Nakama wo shouri e michibiku.', 'Membimbing rekan menuju kemenangan.'),
+    makeSingleWord('N3', '嵐', 'あらし', 'arashi', 'Badai', 'Kanji tunggal yang umum berdiri sendiri.', '激しい嵐が近づいている。', 'Hageshii arashi ga chikazuite iru.', 'Badai hebat sedang mendekat.'),
+    makeSingleWord('N3', '滝', 'たき', 'taki', 'Air terjun', 'Kanji tunggal alam yang utuh.', '山の奥に美しい滝がある。', 'Yama no oku ni utsukushii taki ga aru.', 'Ada air terjun indah jauh di gunung.'),
   ],
   N2: [
     makeJukugo('N2', '疾風', 'しっぷう', 'shippuu', 'Angin kencang / Badai cepat', 'Sering dipakai dalam karya aksi & sastra.', '疾風のように駆け抜けた。', 'Shippuu no you ni kakenuketa.', 'Melaju menembus secepat angin kencang.'),
@@ -293,6 +387,15 @@ const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
     makeJukugo('N2', '幽玄', 'ゆうげん', 'yuugen', 'Keindahan misterius mendalam', 'Konsep estetika klasik Jepang.', '幽玄な森の風景。', 'Yuugen na mori no fuukei.', 'Pemandangan hutan yang misterius mendalam.'),
     makeJukugo('N2', '迅雷', 'じんらい', 'jinrai', 'Petir cepat menyambar', 'Kata benda sastra.', '迅雷の如く切り込む。', 'Jinrai no gotoku kirikomu.', 'Menebas masuk bagaikan petir cepat.'),
     makeJukugo('N2', '剛剣', 'ごうけん', 'gouken', 'Pedang kokoh perkasa', 'Kata benda klasik.', '剛剣一閃で敵を斬る。', 'Gouken issen de teki wo kiru.', 'Menebas musuh dengan satu ayunan pedang kokoh.'),
+    makeVerb('N2', '貫く', 'つらぬく', 'tsuranuku', 'Menembus / Meneguhkan', 'Kata kerja golongan 1.', '自分の信念を貫く。', 'Jibun no shinnen wo tsuranuku.', 'Meneguhkan keyakinan diri sendiri.'),
+    makeVerb('N2', '挑む', 'いどむ', 'idomu', 'Menantang', 'Kata kerja golongan 1.', '強大な敵に挑む。', 'Kyoudai na teki ni idomu.', 'Menantang musuh yang sangat kuat.'),
+    makeVerb('N2', '極める', 'きわめる', 'kiwameru', 'Menguasai hingga puncak', 'Kata kerja golongan 2.', '剣の道を極める。', 'Ken no michi wo kiwameru.', 'Menguasai jalan pedang hingga puncak.'),
+    makeVerb('N2', '震える', 'ふるえる', 'furueru', 'Bergetar', 'Kata kerja golongan 2.', '地面が激しく震える。', 'Jimen ga hageshiku furueru.', 'Tanah bergetar hebat.'),
+    makeVerb('N2', '操る', 'あやつる', 'ayatsuru', 'Mengendalikan / Mengoperasikan', 'Kata kerja golongan 1.', '光の力を操る。', 'Hikari no chikara wo ayatsuru.', 'Mengendalikan kekuatan cahaya.'),
+    makeVerb('N2', '撃つ', 'うつ', 'utsu', 'Menembak / Menghantam', 'Kata kerja golongan 1.', '光の矢を撃つ。', 'Hikari no ya wo utsu.', 'Menembakkan panah cahaya.'),
+    makeVerb('N2', '切り裂く', 'きりさく', 'kirisaku', 'Menyayat / Membelah', 'Kata kerja majemuk.', '闇を切り裂く一撃。', 'Yami wo kirisaku ichigeki.', 'Satu serangan yang membelah kegelapan.'),
+    makeVerb('N2', '打ち破る', 'うちやぶる', 'uchiyaburu', 'Menghancurkan / Menumbangkan', 'Kata kerja majemuk.', '厚い壁を打ち破る。', 'Atsui kabe wo uchiyaburu.', 'Menumbangkan tembok tebal.'),
+    makeVerb('N2', '潜む', 'ひそむ', 'hisomu', 'Bersembunyi / Mengintai', 'Kata kerja golongan 1.', '闇に影が潜む。', 'Yami ni kage ga hisomu.', 'Bayangan mengintai di dalam kegelapan.'),
   ],
   N1: [
     makeJukugo('N1', '一閃', 'いっせん', 'issen', 'Satu tebasan kilat', 'Ungkapan sastra / jurus pedang.', '光が一閃した。', 'Hikari ga issen shita.', 'Cahaya berkilat dalam satu tebasan.'),
@@ -330,6 +433,14 @@ const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
     makeJukugo('N1', '飛翔', 'ひしょう', 'hishou', 'Terbang membubung tinggi', 'Kata benda / suru-verb.', '黄金の翼で飛翔する。', 'Ougon no tsubasa de hishou suru.', 'Terbang tinggi dengan sayap emas.'),
     makeJukugo('N1', '揺籃', 'ようらん', 'youran', 'Buaian awal peradaban', 'Kata benda sastra.', '文明の揺籃の地。', 'Bunmei no youran no chi.', 'Tanah kelahiran peradaban.'),
     makeJukugo('N1', '熾烈', 'しれつ', 'shiretsu', 'Sengit membakar / Sengit ekstrem', 'Kata sifat -na.', '熾烈な攻防が続く。', 'Shiretsu na koubou ga tsuzuku.', 'Serang-bertahan yang sengit terus berlanjut.'),
+    makeVerb('N1', '司る', 'つかさどる', 'tsukasadoru', 'Menguasai / Mengatur', 'Kata kerja formal sastra.', '海を司る神の力。', 'Umi wo tsukasadoru kami no chikara.', 'Kekuatan dewa yang mengatur lautan.'),
+    makeVerb('N1', '掲げる', 'かかげる', 'kakageru', 'Mengibarkan / Mengangkat tinggi', 'Kata kerja golongan 2.', '新たな旗を掲げる。', 'Arata na hata wo kakageru.', 'Mengibarkan panji yang baru.'),
+    makeVerb('N1', '覆す', 'くつがえす', 'kutsugaesu', 'Membalikkan / Menggulingkan', 'Kata kerja golongan 1.', '絶望的な運命を覆す。', 'Zetsubouteki na unmei wo kutsugaesu.', 'Membalikkan takdir yang penuh keputusasaan.'),
+    makeVerb('N1', '紡ぐ', 'つむぐ', 'tsumugu', 'Merajut / Menenun kisah', 'Kata kerja sastra.', '新しい伝説を紡ぐ。', 'Atarashii densetsu wo tsumugu.', 'Merajut legenda yang baru.'),
+    makeVerb('N1', '穿つ', 'うがつ', 'ugatsu', 'Menembus / Melubangi', 'Kata kerja klasik.', '岩を穿つ鋭い一撃。', 'Iwa wo ugatsu surudoi ichigeki.', 'Serangan tajam yang menembus batu.'),
+    makeVerb('N1', '咆哮', 'ほうこう', 'houkou', 'Auman dahsyat', 'Kata benda / suru-verb.', '竜が夜空に咆哮した。', 'Ryuu ga yozora ni houkou shita.', 'Naga meraung di langit malam.'),
+    makeVerb('N1', '阻む', 'はばむ', 'habamu', 'Menghalangi / Merintangi', 'Kata kerja golongan 1.', '巨大な影が道を阻む。', 'Kyodai na kage ga michi wo habamu.', 'Bayangan raksasa menghalangi jalan.'),
+    makeVerb('N1', '轟く', 'とどろく', 'todoroku', 'Bergemuruh / Terkenal luas', 'Kata kerja golongan 1.', '雷鳴が山に轟く。', 'Raimei ga yama ni todoroku.', 'Suara guntur bergemuruh di gunung.'),
   ],
 };
 
@@ -388,23 +499,27 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
     const jList: PromptEntry[] = [];
 
     for (const v of vocabRes.items || []) {
-      if (!v.word || v.word.length < 2 || !/[\u4e00-\u9faf]{2,}/.test(v.word)) continue;
+      const w = v.word || '';
+      const isJukugo = w.length >= 2 && /[\u4e00-\u9faf]{2,}/.test(w);
+      const isVerbOkurigana =
+        w.length >= 2 && VERB_OKURIGANA_RE.test(w) && VERB_ENDING_RE.test(w);
+      if (!isJukugo && !isVerbOkurigana) continue;
       if (!v.reading) continue;
       const hira = toHiragana(v.reading);
       if (!isPureKanaReading(hira) || hira.length > 8) continue;
-      if (seen.has(v.word)) continue;
-      seen.add(v.word);
+      if (seen.has(w)) continue;
+      seen.add(w);
 
       const ex0 = v.examples?.[0];
-      const existing = detailByQuestion.get(v.word);
+      const existing = detailByQuestion.get(w);
       const meaningText = (v.meanings || []).slice(0, 3).join(', ') || 'Kosakata JLPT';
-      const usageText = v.pos?.length ? `Jenis kata: ${v.pos.slice(0, 2).join(', ')}` : `Kosakata level ${level}`;
+      const usageText = v.pos?.length ? `Jenis kata: ${v.pos.slice(0, 2).join(', ')}` : (isVerbOkurigana ? `Kata kerja level ${level}` : `Kosakata level ${level}`);
       const exJp = existing?.exampleJp || ex0?.ja;
       const exRomaji = existing?.exampleRomaji && !HAS_KANJI_RE.test(existing.exampleRomaji)
         ? existing.exampleRomaji
-        : (exJp ? kanaToCleanRomaji(exJp.replace(v.word, hira)) : undefined);
+        : (exJp ? kanaToCleanRomaji(exJp.replace(w, hira)) : undefined);
       const detail: PromptDetailInfo = {
-        kanji: v.word,
+        kanji: w,
         reading: hira,
         romaji: v.romaji || kanaToRomaji(hira),
         meaningId: existing?.meaningId || meaningText,
@@ -414,18 +529,18 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
         exampleRomaji: exRomaji,
         exampleId: existing?.exampleId || ex0?.en,
       };
-      registerDetail(hira, v.word, detail);
+      registerDetail(hira, w, detail);
 
       jList.push({
-        question: v.word,
+        question: w,
         answer: hira,
-        hint: `${level} Jukugo · Read in ひらがな`,
+        hint: `${level} ${isVerbOkurigana ? '動詞' : '熟語'} · Read in ひらがな`,
         speakText: hira,
         detail,
       });
     }
 
-    // Harvest compound jukugo AND single kanji readings attached to kanji entries
+    // Harvest compound jukugo AND ONLY whitelisted standalone contextual single kanji (like 港, 浜, 海, 山)
     for (const k of kanjiRes.items || []) {
       for (const j of k.jukugo || []) {
         if (!j.word || j.word.length < 2 || !/[\u4e00-\u9faf]{2,}/.test(j.word)) continue;
@@ -452,13 +567,13 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
         jList.push({
           question: j.word,
           answer: hira,
-          hint: `${level} Jukugo · Read in ひらがな`,
+          hint: `${level} 熟語 · Read in ひらがな`,
           speakText: hira,
           detail,
         });
       }
 
-      if (k.kanji && !seen.has(k.kanji)) {
+      if (k.kanji && STANDALONE_CONTEXT_KANJI.has(k.kanji) && !seen.has(k.kanji)) {
         const rawRead = k.kunReadings?.[0]?.kana || k.onReadings?.[0]?.kana;
         if (rawRead) {
           const hira = toHiragana(rawRead);
@@ -471,7 +586,7 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
               romaji: kanaToRomaji(hira),
               meaningId: existing?.meaningId || (k.meanings || []).slice(0, 3).join(', ') || 'Kanji JLPT',
               jlpt: level,
-              usage: existing?.usage || `Kanji tunggal level ${level}`,
+              usage: existing?.usage || `Kanji tunggal bermakna utuh (level ${level})`,
               exampleJp: existing?.exampleJp,
               exampleRomaji: existing?.exampleRomaji,
               exampleId: existing?.exampleId,
@@ -480,7 +595,7 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
             jList.push({
               question: k.kanji,
               answer: hira,
-              hint: `${level} Kanji · Read in ひらがな`,
+              hint: `${level} 単語 · Read in ひらがな`,
               speakText: hira,
               detail,
             });
@@ -558,7 +673,13 @@ export function buildStagePrompt(stage: BossStage): BattlePrompt {
       ? basePool
       : pickChapterIslandBucket(basePool, chapter, totalChapters, stage.islandIndexInTier, totalIslandsInTier);
 
-  const target = pool[Math.floor(Math.random() * pool.length)];
+  // Strongly prioritize verbs (動詞) & jukugo (熟語) — allow contextual single kanji ~12% of the time
+  const multiOrVerb = pool.filter((p) => p.question.length >= 2);
+  const effectivePool =
+    stage.promptMode !== 'katakana' && multiOrVerb.length >= 2 && Math.random() < 0.88
+      ? multiOrVerb
+      : pool;
+  const target = effectivePool[Math.floor(Math.random() * effectivePool.length)];
   const distinctWrongEntries: PromptEntry[] = [];
   const seenAnswers = new Set<string>([target.answer]);
   for (const p of basePool) {
