@@ -20,6 +20,7 @@ import {
   Sparkles,
   Sun,
   Swords,
+  Trophy,
   User as UserIcon,
 } from 'lucide-react';
 import type {
@@ -35,6 +36,9 @@ import { CourseThumbnail, LEVEL_EMBLEM } from '../CourseThumbnail';
 import { LearnLibrary, type LearnSubTab } from '../LearnLibrary';
 import { GamesHub, type GameKind } from '../GamesHub';
 import { JlptExamSimulator } from '../JlptExamSimulator';
+import { AchievementsView } from '../AchievementsView';
+import { HomeArticleCarousel } from '../HomeArticleCarousel';
+import { getTimeGreetingHiragana } from '../../utils/greeting';
 import { UiCustomizerPanel } from '../UiCustomizerPanel';
 import {
   radiusClass,
@@ -106,6 +110,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [learnInitialTab, setLearnInitialTab] = useState<LearnSubTab>('hub');
   const [learnNavNonce, setLearnNavNonce] = useState(0);
+  const [learnArticleId, setLearnArticleId] = useState<string | null>(null);
+  const [learnArticleNonce, setLearnArticleNonce] = useState(0);
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [customizerBannerId, setCustomizerBannerId] = useState<EditableSectionId | undefined>(
     undefined
@@ -126,9 +132,15 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
   const selectedCourse = allCourses.find((c) => c.id === openCourseId) || null;
 
-  const openLearnSection = (section: LearnSubTab = 'hub') => {
+  const openLearnSection = (section: LearnSubTab = 'hub', articleId?: string) => {
     setLearnInitialTab(section);
     setLearnNavNonce((n) => n + 1);
+    if (articleId) {
+      setLearnArticleId(articleId);
+      setLearnArticleNonce((n) => n + 1);
+    } else {
+      setLearnArticleId(null);
+    }
     onOpenCourse(null);
     onChangeTab('learn');
   };
@@ -172,7 +184,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         <div
           className="bg-[#FFD21E] px-5 rounded-b-[2rem]"
           style={{
-            paddingTop: `${cc.headerPadTop}px`,
+            paddingTop: `${Math.max(48, cc.headerPadTop)}px`,
             paddingBottom: `${cc.headerPadBottom}px`,
             ...(cc.bgColor ? { backgroundColor: cc.bgColor } : {}),
           }}
@@ -196,7 +208,9 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 )}
               </div>
               <div className="min-w-0">
-                <div className="text-[11px] font-medium text-zinc-800/80">Konnichiwa</div>
+                <div className="text-[11px] font-medium text-zinc-800/80 jp-font">
+                  {getTimeGreetingHiragana()}
+                </div>
                 <div className="text-sm font-extrabold text-zinc-950 truncate">
                   Hello, {firstName}
                 </div>
@@ -391,6 +405,29 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 Open
               </span>
             </div>
+
+            <div
+              onClick={() => openGamesSection('shogi')}
+              className="bg-[#FAF4E8] rounded-2xl p-3.5 border border-amber-200 flex items-center justify-between gap-3 cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="font-extrabold text-sm text-zinc-950">
+                  Shogi <span className="jp-font text-amber-800">将棋</span>
+                </div>
+                <div className="text-[11px] text-zinc-600 mt-0.5">
+                  Papan 9×9 &amp; Tutorial Langkah Demi Langkah
+                </div>
+              </div>
+              <span className="px-3.5 py-2 rounded-xl bg-amber-900/10 text-amber-900 text-xs font-bold shrink-0">
+                Main →
+              </span>
+            </div>
+
+            <HomeArticleCarousel
+              compact
+              onOpenArticle={(id) => openLearnSection('articles', id)}
+              onViewAll={() => openLearnSection('articles')}
+            />
           </div>
         </div>
 
@@ -778,7 +815,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
               className="w-full py-2.5 px-3 rounded-2xl bg-zinc-100 hover:bg-zinc-200 text-zinc-900 text-xs font-bold flex items-center justify-center gap-2"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-              <span>Preview nihongoflash Splash</span>
+              <span>Preview Nihongoflash Splash</span>
             </button>
           </div>
 
@@ -816,6 +853,29 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
               </span>
               <ChevronRight className="w-4 h-4 text-zinc-400" />
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                document.getElementById('mobile-profile-achievements')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="w-full p-4 flex items-center justify-between text-sm font-semibold text-zinc-900 hover:bg-amber-50/70"
+            >
+              <span className="flex items-center gap-3">
+                <Trophy className="w-4 h-4 text-amber-500" />
+                <span>Achievements &amp; Badges</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-zinc-400" />
+            </button>
+          </div>
+
+          <div id="mobile-profile-achievements">
+            <AchievementsView
+              stats={stats}
+              masteredKanji={masteredKanji}
+              completedLessons={completedLessons}
+              allCourses={allCourses}
+              layoutMode="mobile"
+            />
           </div>
         </div>
       </div>
@@ -864,8 +924,11 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
             masteredKanji={masteredKanji}
             onToggleMastered={onToggleMasteredKanji}
             onLogStudyMinutes={onLogStudyMinutes}
+            onOpenShogi={() => openGamesSection('shogi')}
             initialSubTab={learnInitialTab}
             initialSubTabNonce={learnNavNonce}
+            initialArticleId={learnArticleId}
+            initialArticleNonce={learnArticleNonce}
             layoutMode="mobile"
           />
         </div>

@@ -12,6 +12,11 @@ import type {
   RiderWeapon,
   UltimateKind,
 } from '../data/riderRpgData';
+import { drawHdPixelDragon } from './portalDragonRenderer';
+import { drawHdSkeletonDragon } from './skeletonDragon2d';
+import { OBSIDIAN_BULL_PALETTE } from './obsidianBullDragon3d';
+import { drawWayangFlashRider } from './wayangFlashRig';
+import { getOverdriveCharacterStyle } from './overdriveCharacterMode';
 
 // Virtual pixel resolution (scaled crisply onto canvas via imageSmoothingEnabled = false)
 export const RPG_W = 240;
@@ -73,6 +78,10 @@ export interface ActiveEnemyVisual {
   hurt: number;
   lunge: number;
   rooted: boolean;
+  burnTurns?: number;
+  blindTurns?: number;
+  stunTurns?: number;
+  confusionTurns?: number;
   defeated: boolean;
   deathProgress?: number; // 0..1 slow-mo defeat collapse/dissolve
 }
@@ -85,6 +94,8 @@ export interface BattleSceneState {
   shield?: RiderShield | null;
   pet?: RiderPet | null;
   eyeSwordMode?: 0 | 1 | 2;
+  characterStyle?: 'pixel' | 'wayang';
+  showJointPins?: boolean;
   enemies: ActiveEnemyVisual[];
   selectedUid: string | null;
   time: number;
@@ -97,6 +108,8 @@ export interface BattleSceneState {
   petHurt?: number;
   petDefeated?: boolean;
   activeAura: RiderAura | null;
+  buffPowerupTimer?: number;
+  buffPowerupDuration?: number;
   shake: number;
   flash: number;
   flashColor: string;
@@ -2274,6 +2287,32 @@ export function drawRiderSprite(
   const dist = (options.lungeTargetX ?? 126) - baseX;
   const x = Math.round(baseX + (options.lunge || 0) * Math.min(72, dist * 0.55) - dp * 12);
   const y = Math.round(baseY + bob + (dp > 0.28 ? (dp - 0.28) * 18 : 0));
+
+  if (getOverdriveCharacterStyle() === 'wayang') {
+    const pose = isDead
+      ? 'defeat'
+      : options.hurt
+      ? 'hurt'
+      : options.guard
+      ? 'guard'
+      : (options.lunge || 0) > 0.08
+      ? 'attack'
+      : 'idle';
+    // Match pixel sprite foot-line (pixel sprite drawn at baseY typically stands on baseY + 39)
+    drawWayangFlashRider(ctx, x, y + 39, skin, weapon, time, {
+      pose,
+      scale: 0.45,
+      hurt: options.hurt,
+      guard: options.guard,
+      lunge: options.lunge,
+      defeated: options.defeated,
+      deathProgress: dp,
+      aura: options.aura ?? null,
+      shield: options.shield ?? null,
+    });
+    return;
+  }
+
   const p = skin.palette;
   const style = skin.armorStyle || 'rider';
   const isKnightly =
@@ -3126,6 +3165,44 @@ export function drawMonsterSprite(
   const flash = options.hurt && Math.floor(time * 24) % 2 === 0;
   const x = Math.round(centerX - (options.lunge || 0) * 32);
   const y = Math.round(centerY + bob);
+
+  // Render the REAL giant articulated HD Skeleton / Obsidia Dragon during cutscenes & previews!
+  if (species.boss3dVariant && !options.silhouette) {
+    const isSkull = species.boss3dVariant === 'skull';
+    const dScale = sc * 0.24;
+    ctx.save();
+    ctx.translate(x, y - 6 * sc);
+    ctx.scale(-dScale, dScale);
+    const pose = {
+      x: 0,
+      y: 0,
+      scale: 1,
+      bodyLean: (options.lunge || 0) * 0.08 - (options.hurt ? 0.07 : 0),
+      neckCurve: 0.72 + Math.sin(time * 2.1) * 0.08,
+      headAngle: Math.sin(time * 2.4) * 0.05 + (options.hurt ? -0.14 : 0),
+      jawOpen: options.hurt ? 0.85 : 0.28 + Math.max(0, Math.sin(time * 1.4) * 0.25),
+      wingSpread: 0.92,
+      wingFlap: Math.sin(time * 3.1) * 0.34,
+      tailCoil: 0.82,
+      glowIntensity: options.hurt ? 1.45 : 0.95,
+    };
+    if (isSkull) {
+      drawHdSkeletonDragon(ctx, pose, time);
+    } else {
+      drawHdPixelDragon(ctx, pose, time, OBSIDIAN_BULL_PALETTE);
+    }
+    ctx.restore();
+    if (flash) {
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = isSkull ? '#BAE6FD' : '#F5D0FE';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 8 * sc, 34 * sc, 24 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    return;
+  }
 
   const c = (hex: string) => {
     if (options.silhouette) return '#18181B';
@@ -4762,42 +4839,56 @@ export function drawActiveFx(ctx: CanvasRenderingContext2D, fx: ActiveFx) {
     return;
   }
 
-  // Boss 3D Energy Beam sweeping across BOTH Rider (56, 68) AND Pet (22, 74)!
+  // Boss Dragon Energy Beam sweeping straight from dragon's open mouth across BOTH Rider AND Pet!
   if (fx.element === 'boss_beam' && fx.targets.length > 0) {
     const src = fx.targets[0];
     const alpha = Math.max(0, 1 - Math.max(0, (t - 0.62) / 0.38));
-    const width = (1 - t * 0.3) * 14;
+    const width = (1 - t * 0.25) * 16;
+    const riderX = src.x < 140 ? 48 : 56;
+    const riderY = src.x < 140 ? 79 : 68;
+    const petX = src.x < 140 ? 18 : 22;
+    const petY = src.x < 140 ? 84 : 74;
     ctx.save();
     ctx.globalAlpha = alpha;
-    // Outer sweeping beam cone from boss to Rider + Pet
+    // Outer sweeping beam cone from dragon mouth to Rider + Pet
     ctx.strokeStyle = fx.color;
-    ctx.lineWidth = Math.max(5, width + 10);
+    ctx.lineWidth = Math.max(5, width + 11);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(src.x, src.y - 10);
-    ctx.lineTo(18, 72);
+    ctx.moveTo(src.x, src.y);
+    ctx.lineTo(petX - 4, petY);
     ctx.stroke();
     // Bright white-hot core
     ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = Math.max(2, width * 0.55);
+    ctx.lineWidth = Math.max(2, width * 0.56);
     ctx.beginPath();
-    ctx.moveTo(src.x, src.y - 10);
-    ctx.lineTo(18, 72);
+    ctx.moveTo(src.x, src.y);
+    ctx.lineTo(petX - 4, petY);
     ctx.stroke();
+    // Muzzle flare at dragon mouth
+    ctx.fillStyle = fx.color;
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.beginPath();
+    ctx.arc(src.x, src.y, Math.max(4, (1 - t * 0.2) * 18), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(src.x, src.y, Math.max(2, (1 - t * 0.4) * 9), 0, Math.PI * 2);
+    ctx.fill();
     // Impact shockwave bursts at BOTH Rider & Pet!
     for (const [ix, iy] of [
-      [56, 68],
-      [22, 74],
+      [riderX, riderY],
+      [petX, petY],
     ]) {
       ctx.fillStyle = fx.color;
       ctx.globalAlpha = alpha * 0.72;
       ctx.beginPath();
-      ctx.arc(ix, iy, Math.max(4, (1 - t * 0.35) * 24), 0, Math.PI * 2);
+      ctx.arc(ix, iy, Math.max(4, (1 - t * 0.35) * 22), 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.globalAlpha = alpha;
       ctx.beginPath();
-      ctx.arc(ix, iy, Math.max(2, (1 - t * 0.55) * 12), 0, Math.PI * 2);
+      ctx.arc(ix, iy, Math.max(2, (1 - t * 0.55) * 11), 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -4983,6 +5074,44 @@ export function renderBattleScene(ctx: CanvasRenderingContext2D, state: BattleSc
   ctx.imageSmoothingEnabled = false;
   ctx.save();
 
+  // Seamless crisp HD scale factor (1x for normal battles, 4x = 960x544 for colossal Dragon Boss fights!)
+  const hdScale = ctx.canvas.width / RPG_W;
+  const giantDragon = state.enemies.find(
+    (e) => e.species.boss3dVariant && (!e.defeated || (e.deathProgress ?? 1) < 1)
+  );
+  const isGiantArena = Boolean(giantDragon);
+
+  ctx.scale(hdScale, hdScale);
+
+  // Smooth in-arena full-body zoom-in when hero triggers Power-Up Buff!
+  const buffTimer = state.buffPowerupTimer || 0;
+  const buffDur = state.buffPowerupDuration || 4.4;
+  const buffElapsed = buffTimer > 0 ? Math.max(0, buffDur - buffTimer) : 0;
+  const isPowerupPose = buffTimer > 0 && buffElapsed >= 0.30;
+  if (buffTimer > 0) {
+    const heroFocusX = isGiantArena ? 46 : 58;
+    const heroFocusY = isGiantArena ? 76 : 78;
+    const targetZoom = isGiantArena ? 2.15 : 1.85;
+    let zoomMix = 1;
+    if (buffElapsed < 0.45) {
+      const u = buffElapsed / 0.45;
+      zoomMix = 1 - Math.pow(1 - u, 3);
+    } else if (buffTimer < 0.55) {
+      const u = buffTimer / 0.55;
+      zoomMix = u * u * (3 - 2 * u);
+    }
+    const z = 1 + (targetZoom - 1) * zoomMix;
+    const viewX = RPG_W * 0.5;
+    const viewY = RPG_H * 0.62;
+    const jitter = isPowerupPose ? 1.5 * zoomMix : 0;
+    ctx.translate(
+      viewX + (Math.random() - 0.5) * jitter,
+      viewY + (Math.random() - 0.5) * jitter
+    );
+    ctx.scale(z, z);
+    ctx.translate(-heroFocusX, -heroFocusY);
+  }
+
   if (state.shake > 0) {
     const sx = (Math.random() - 0.5) * state.shake * 8;
     const sy = (Math.random() - 0.5) * state.shake * 6;
@@ -4991,38 +5120,100 @@ export function renderBattleScene(ctx: CanvasRenderingContext2D, state: BattleSc
 
   drawStageBackground(ctx, state.stage, state.time, state.bgOverride);
 
+  // Subtle dark epic atmosphere tint when facing a colossal Obsidia or Ancient Bone Dragon boss
+  if (giantDragon) {
+    const isSkull = giantDragon.species.boss3dVariant === 'skull';
+    ctx.save();
+    ctx.fillStyle = isSkull ? 'rgba(10, 18, 28, 0.34)' : 'rgba(18, 6, 36, 0.36)';
+    ctx.fillRect(0, 0, RPG_W, RPG_H);
+    // Ground contact shadows under zoomed-out Pet, Rider, and colossal Dragon
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(18, 97, 10, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(48, 97, 13, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(170, 104, 46, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Zoomed-out framing for 1-on-1 giant dragon fights so the colossal dragon fits cleanly on screen!
+  const petX = isGiantArena ? 18 : 22;
+  const petY = isGiantArena ? 86 : 74;
+  const petScale = isGiantArena ? 0.78 : 1;
+
   // Cute pixel Pet companion following right beside the Rider! (dimmed when KO, flashes when hit by beam!)
   if (state.pet) {
     ctx.save();
     if (state.petDefeated) {
       ctx.globalAlpha = 0.4;
-      ctx.translate(22, 79);
+      ctx.translate(petX, petY + 5);
       ctx.rotate(-0.45);
-      drawPetSprite(ctx, 0, 0, state.pet, 0);
+      drawPetSprite(ctx, 0, 0, state.pet, 0, petScale);
     } else if ((state.petHurt || 0) > 0) {
       ctx.translate(-Math.round((state.petHurt || 0) * 5), 0);
-      drawPetSprite(ctx, 22, 74, state.pet, state.time);
+      drawPetSprite(ctx, petX, petY, state.pet, state.time, petScale);
       ctx.globalAlpha = Math.min(0.75, (state.petHurt || 0) * 0.8);
       ctx.fillStyle = '#F43F5E';
-      ctx.fillRect(10, 62, 24, 24);
+      ctx.fillRect(petX - 10, petY - 10, 20, 20);
     } else {
-      drawPetSprite(ctx, 22, 74, state.pet, state.time);
+      drawPetSprite(ctx, petX, petY, state.pet, state.time, petScale);
     }
     ctx.restore();
   }
 
-  // Draw Rider hero with armory skin, shield, 2H/Ganjang/3-Mode Eye Blade, death collapse & Aura!
-  drawRiderSprite(ctx, 58, 58, state.skin, state.weapon, state.time, {
-    hurt: state.riderHurt > 0,
-    guard: state.riderGuard,
-    lunge: state.riderLunge,
-    lungeTargetX: state.riderLungeX,
-    defeated: state.riderDefeated,
-    deathProgress: state.riderDeathProgress,
-    aura: state.activeAura,
-    shield: state.shield || null,
-    eyeSwordMode: state.eyeSwordMode ?? 1,
-  });
+  // Draw Rider hero (scaled down slightly in zoomed-out colossal dragon arena to face dragon 1-on-1!)
+  if (state.characterStyle === 'wayang') {
+    const heroX = isGiantArena ? 46 + state.riderLunge * 54 : 58 + state.riderLunge * Math.max(0, state.riderLungeX - 58);
+    const heroFootY = isGiantArena ? 98 : 106;
+    const heroScale = isGiantArena ? 0.30 : 0.40;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    drawWayangFlashRider(ctx, heroX, heroFootY, state.skin, state.weapon, state.time, {
+      scale: heroScale,
+      pose: isPowerupPose ? 'powerup' : undefined,
+      hurt: state.riderHurt > 0,
+      guard: state.riderGuard,
+      lunge: state.riderLunge,
+      defeated: state.riderDefeated,
+      deathProgress: state.riderDeathProgress,
+      aura: state.activeAura,
+      shield: state.shield || null,
+      showJointPins: state.showJointPins,
+    });
+    ctx.restore();
+  } else if (isGiantArena) {
+    ctx.save();
+    ctx.translate(48, 96);
+    ctx.scale(0.76, 0.76);
+    drawRiderSprite(ctx, 0, -38, state.skin, state.weapon, state.time, {
+      hurt: state.riderHurt > 0,
+      guard: state.riderGuard,
+      lunge: state.riderLunge,
+      lungeTargetX: 72,
+      defeated: state.riderDefeated,
+      deathProgress: state.riderDeathProgress,
+      aura: state.activeAura,
+      shield: state.shield || null,
+      eyeSwordMode: state.eyeSwordMode ?? 1,
+    });
+    ctx.restore();
+  } else {
+    drawRiderSprite(ctx, 58, 58, state.skin, state.weapon, state.time, {
+      hurt: state.riderHurt > 0,
+      guard: state.riderGuard,
+      lunge: state.riderLunge,
+      lungeTargetX: state.riderLungeX,
+      defeated: state.riderDefeated,
+      deathProgress: state.riderDeathProgress,
+      aura: state.activeAura,
+      shield: state.shield || null,
+      eyeSwordMode: state.eyeSwordMode ?? 1,
+    });
+  }
 
   // Sort enemies back-to-front by Y for crisp JRPG depth overlap
   const ordered = [...state.enemies].sort((a, b) => a.y - b.y);
@@ -5030,6 +5221,78 @@ export function renderBattleScene(ctx: CanvasRenderingContext2D, state: BattleSc
     const dp = en.deathProgress ?? (en.defeated ? 1 : 0);
     if (en.defeated && dp >= 1) continue;
     const isSelected = !en.defeated && en.uid === state.selectedUid;
+
+    // GIANT 1-ON-1 DRAGON BOSS (rendered natively at crisp HD resolution inside the battle arena!)
+    if (en.species.boss3dVariant) {
+      const isSkull = en.species.boss3dVariant === 'skull';
+      const dragonNativeScale = 0.278; // Virtual scale so entire wingspan, horns, tail & claws fit cleanly on screen!
+      const isBeamAttacking = state.fx?.element === 'boss_beam';
+      const dX = 169 - en.lunge * 12 + (en.hurt > 0 ? Math.sin(state.time * 90) * 3.5 : 0);
+      const dY = 82 + Math.sin(state.time * 2.1) * 1.4 + (en.defeated ? dp * 14 : 0);
+
+      ctx.save();
+      if (en.defeated) ctx.globalAlpha = Math.max(0, 1 - dp * 0.92);
+      // Draw flipped horizontally so the colossal dragon faces LEFT directly at Rider & Pet 1-on-1!
+      ctx.translate(dX, dY);
+      ctx.scale(-dragonNativeScale, dragonNativeScale);
+      const pose = {
+        x: 0,
+        y: 0,
+        scale: 1,
+        bodyLean: en.lunge * 0.08 - (en.hurt > 0 ? 0.06 : 0) + (en.defeated ? -dp * 0.2 : 0),
+        neckCurve: 0.72 + Math.sin(state.time * 1.8) * 0.1 + en.lunge * 0.2,
+        headAngle: (isBeamAttacking ? 0.04 : Math.sin(state.time * 2.1) * 0.05) + en.lunge * 0.06,
+        jawOpen: isBeamAttacking ? 0.95 : 0.24 + en.lunge * 0.55 + Math.max(0, Math.sin(state.time * 1.1) * 0.22),
+        wingSpread: 0.86 + en.lunge * 0.14,
+        wingFlap: Math.sin(state.time * (isBeamAttacking ? 6 : 2.6)) * 0.36,
+        tailCoil: 0.85,
+        glowIntensity: isBeamAttacking ? 1.55 : 0.85,
+      };
+      if (isSkull) {
+        drawHdSkeletonDragon(ctx, pose, state.time);
+      } else {
+        drawHdPixelDragon(ctx, pose, state.time, OBSIDIAN_BULL_PALETTE);
+      }
+      ctx.restore();
+
+      // White/crimson hurt flash right over dragon torso on impact
+      if (en.hurt > 0.35 && !en.defeated) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.45, en.hurt * 0.48);
+        ctx.fillStyle = isSkull ? '#BAE6FD' : '#F5D0FE';
+        ctx.beginPath();
+        ctx.ellipse(dX - 4, dY - 6, 36, 26, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Clean compact boss HP bar inside the top-right of the battle arena!
+      if (!en.defeated) {
+        const barW = 104;
+        const barX = RPG_W - barW - 8;
+        const barY = 12;
+        const pct = Math.max(0, en.hp / en.maxHp);
+        ctx.save();
+        ctx.font = 'bold 6.5px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#09090B';
+        ctx.fillText(en.species.jpName, RPG_W - 8, barY - 2.5);
+        ctx.fillStyle = isSkull ? '#7DD3FC' : '#F0ABFC';
+        ctx.fillText(en.species.jpName, RPG_W - 9, barY - 3);
+        px(ctx, barX - 1, barY - 1, barW + 2, 6, '#09090B');
+        px(ctx, barX, barY, barW, 4, '#27272A');
+        px(
+          ctx,
+          barX,
+          barY,
+          Math.max(1, Math.round(barW * pct)),
+          4,
+          isSkull ? '#38BDF8' : '#D946EF'
+        );
+        ctx.restore();
+      }
+      continue;
+    }
 
     if (en.defeated) {
       ctx.save();

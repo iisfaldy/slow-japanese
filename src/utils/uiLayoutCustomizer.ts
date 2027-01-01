@@ -94,7 +94,7 @@ export const EDITABLE_SECTIONS: EditableSectionMeta[] = [
       radius: '3xl',
       titleSize: 'sm',
       showIcon: true,
-      headerPadTop: 18,
+      headerPadTop: 52,
       headerPadBottom: 62,
       overlapPx: 48,
       cardMinHeight: 92,

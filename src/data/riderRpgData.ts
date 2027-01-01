@@ -328,7 +328,10 @@ export type UltimateKind =
   | 'dragon3d_frost_sovereign'
   | 'orbital_mecha_drop'
   | 'volcanic_gaia_eruption'
-  | 'astral_portal_armada';
+  | 'astral_portal_armada'
+  | 'hands_of_nightmare'
+  | 'chain_of_prison_realm'
+  | 'water_refresh_jutsu';
 
 export interface RiderAura {
   id: AuraId;
@@ -629,6 +632,10 @@ export interface RiderSkill {
   isCombo?: boolean;
   comboKind?: 'enpuu' | 'raiu' | 'shinryu' | 'jouki';
   secondaryColor?: string;
+  cooldown?: number;
+  statusEffect?: 'burn' | 'blind' | 'stun' | 'confusion' | 'drain' | 'heal_full';
+  statusValue?: number;
+  statusTurns?: number;
 }
 
 export interface MonsterSpecies {
@@ -5251,21 +5258,40 @@ ALL_RAW_ISLANDS.forEach((raw, idx) => {
   }
 });
 
-// Museum-Grade Anatomical 3D Skull Dragon Boss (NO museum page — live 3D Boss Fight!)
+// Per-tier Dragon Boss HP multipliers requested by the player:
+// N5: 1.2x, N4: 1.9x, N3: 2.2x, N2: 3x, N1: 6x
+export function getDragonBossHpMultiplier(tier: RpgTier): number {
+  switch (tier) {
+    case 'N5':
+      return 1.2;
+    case 'N4':
+      return 1.9;
+    case 'N3':
+      return 2.2;
+    case 'N2':
+      return 3.0;
+    case 'N1':
+      return 6.0;
+    default:
+      return 1.2;
+  }
+}
+
+// Colossal Ancient Bone / Skull Dragon Boss (full-size HD skeletal dragon facing Rider 1-on-1!)
 export const SKULL_DRAGON_3D_BOSS: MonsterSpecies = {
   id: 'boss-skull-dragon-3d',
   kind: 'dragon',
-  name: 'Skull Dragon 3D',
-  jpName: '白骨龍・極',
-  romaji: 'hakkotsu ryuu kiwami',
-  meaning: 'Ancient Anatomical Bone Dragon Boss',
+  name: 'Ancient Bone Dragon',
+  jpName: '白骨古龍・極',
+  romaji: 'hakkotsu koryuu kiwami',
+  meaning: 'Colossal Skeletal Ancient Dragon Boss',
   tier: 'N1',
   islandId: 99,
   areaId: 999,
   regionIndex: 5,
   isBoss: true,
-  hpBase: 14500,
-  atkBase: 148,
+  hpBase: 2200,
+  atkBase: 74,
   weakness: 'lightning',
   primaryColor: '#E9DEC8',
   secondaryColor: '#9E8D70',
@@ -5275,18 +5301,18 @@ export const SKULL_DRAGON_3D_BOSS: MonsterSpecies = {
   hornStyle: 'twin_curved',
   boss3dVariant: 'skull',
   usesBeamAttack: true,
-  lore: 'Anatomically sculpted ancient skeletal dragon with ringed lyre horns, thoracic ribcage, bony wings, and spectral beam breath.',
+  lore: 'Colossal ancient skeletal dragon with ringed lyre horns, exposed thoracic ribcage, bony bat wings, and spectral beam breath.',
   guaranteedDropId: 'heart-dragon',
 };
 
-// Final Stage Level 25 Wave 5 Boss: 3D Obsidia Bull Dragon (15× HP, 3× ATK, Beam hits Rider + Pet!)
+// Final Stage Level 25 Wave 5 Boss: Scaled Obsidian Bull Dragon (NOT skeletal!)
 export const OBSIDIA_DRAGON_3D_BOSS: MonsterSpecies = {
   id: 'boss-obsidia-dragon-3d',
   kind: 'dragon',
-  name: 'Obsidia Dragon 3D',
+  name: 'Obsidia Dragon',
   jpName: '黒曜牛龍・極',
   romaji: 'kokuyou gyuuryuu kiwami',
-  meaning: 'Obsidian Bull Dragon Final Boss',
+  meaning: 'Obsidian Bull Dragon Boss',
   tier: 'N1',
   islandId: 100,
   areaId: 1000,
@@ -5303,7 +5329,7 @@ export const OBSIDIA_DRAGON_3D_BOSS: MonsterSpecies = {
   hornStyle: 'twin_curved',
   boss3dVariant: 'obsidia',
   usesBeamAttack: true,
-  lore: 'Final Stage Level 25 Wave 5 sovereign. 15× HP, 3× ATK, unleashing devastating obsidian energy beams that hit both Rider and Pet.',
+  lore: 'Final Stage Level 25 Wave 5 sovereign. Scaled obsidian bull dragon unleashing devastating beams that hit both Rider and Pet.',
   guaranteedDropId: 'heart-dragon',
 };
 
@@ -5364,8 +5390,10 @@ export function getBossSpecies(stage: BossStage): MonsterSpecies {
     MONSTER_ROSTER.find((m) => m.isBoss && m.islandId === stage.islandId) ||
     GENERATED_BOSSES[0];
 
-  // Final stage Level 25 Wave 5 boss fight spawns 3D Obsidia Dragon with 15× HP and 3× ATK + Beam attack!
-  if (stage.levelInTier === 25 && stage.totalWaves === 5) {
+  // Final stage Level 25 Wave 5 boss fight spawns Obsidia Bull Dragon with per-tier HP multiplier
+  // (N5: 1.2x, N4: 1.9x, N3: 2.2x, N2: 3x, N1: 6x) + Beam attack hitting Rider & Pet!
+  if (stage.levelInTier === 25) {
+    const hpMult = getDragonBossHpMultiplier(stage.tier);
     return {
       ...OBSIDIA_DRAGON_3D_BOSS,
       id: `obsidia-lv25-${stage.id}`,
@@ -5373,8 +5401,8 @@ export function getBossSpecies(stage: BossStage): MonsterSpecies {
       islandId: stage.islandId,
       areaId: stage.id,
       regionIndex: stage.regionIndex,
-      hpBase: Math.round(base.hpBase * stage.hpScale * 15),
-      atkBase: Math.round(base.atkBase * stage.atkScale * 3),
+      hpBase: Math.round(base.hpBase * stage.hpScale * hpMult),
+      atkBase: Math.round(base.atkBase * stage.atkScale * 1.4),
     };
   }
 

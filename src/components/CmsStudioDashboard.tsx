@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   Link2,
   LogIn,
+  MessageSquare,
   Plus,
   Save,
   Trash2,
@@ -28,6 +29,7 @@ import { openSourceApi } from '../services/openSourceApi';
 import { FuriganaText } from './FuriganaText';
 import { MediaRenderer } from './MediaRenderer';
 import { buildLessonSections } from '../utils/lessonSections';
+import { AdminCommentsModerationPanel } from './AdminCommentsModerationPanel';
 
 interface CmsStudioDashboardProps {
   user: User | null;
@@ -71,6 +73,7 @@ export const CmsStudioDashboard: React.FC<CmsStudioDashboardProps> = ({
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [dismissedTargetPrompt, setDismissedTargetPrompt] = useState(false);
+  const [studioTab, setStudioTab] = useState<'courses' | 'comments'>('courses');
 
   // Editable draft buffers (saved explicitly on button click — never on keystrokes)
   const [courseDraft, setCourseDraft] = useState<{
@@ -546,26 +549,55 @@ export const CmsStudioDashboard: React.FC<CmsStudioDashboardProps> = ({
 
           {user && (
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={forkLevel}
-                onChange={(e) => setForkLevel(e.target.value as JlptLevel)}
-                className="px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs font-semibold outline-none"
-              >
-                {LEVELS.map((lv) => (
-                  <option key={lv} value={lv}>
-                    OpenJLPT {lv}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleImportOpenJlptIntoStudio(forkLevel, 0)}
-                className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50"
-              >
-                <CloudDownload className="w-4 h-4" />
-                <span>Import OpenJLPT Unit</span>
-              </button>
+              <div className="inline-flex rounded-xl bg-zinc-100 p-1 border border-zinc-200">
+                <button
+                  type="button"
+                  onClick={() => setStudioTab('courses')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                    studioTab === 'courses'
+                      ? 'bg-zinc-950 text-[#FFD21E]'
+                      : 'text-zinc-600 hover:text-zinc-950'
+                  }`}
+                >
+                  Courses &amp; Lessons
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudioTab('comments')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                    studioTab === 'comments'
+                      ? 'bg-zinc-950 text-[#FFD21E]'
+                      : 'text-zinc-600 hover:text-zinc-950'
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Moderasi Komentar</span>
+                </button>
+              </div>
+              {studioTab === 'courses' && (
+                <>
+                  <select
+                    value={forkLevel}
+                    onChange={(e) => setForkLevel(e.target.value as JlptLevel)}
+                    className="px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs font-semibold outline-none"
+                  >
+                    {LEVELS.map((lv) => (
+                      <option key={lv} value={lv}>
+                        OpenJLPT {lv}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleImportOpenJlptIntoStudio(forkLevel, 0)}
+                    className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50"
+                  >
+                    <CloudDownload className="w-4 h-4" />
+                    <span>Import OpenJLPT Unit</span>
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -613,7 +645,9 @@ export const CmsStudioDashboard: React.FC<CmsStudioDashboardProps> = ({
           </div>
         )}
 
-        {!user ? (
+        {studioTab === 'comments' ? (
+          <AdminCommentsModerationPanel user={user} onSignIn={onSignIn} />
+        ) : !user ? (
           <div className="bg-white rounded-3xl p-10 border border-zinc-200 text-center max-w-lg mx-auto space-y-4">
             <h2 className="text-xl font-bold text-zinc-900">Sign in to Access CMS Database</h2>
             <p className="text-sm text-zinc-600">

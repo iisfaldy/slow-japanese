@@ -35,7 +35,7 @@ interface ObsidianBullDragonParams {
   eyeSwordMode: 0 | 1 | 2;
 }
 
-const OBSIDIAN_BULL_PALETTE: DragonThemePalette = {
+export const OBSIDIAN_BULL_PALETTE: DragonThemePalette = {
   id: 'obsidian_bull_dragon_3d',
   hornStyle: 'bull',
   // Night-void & royal violet backdrop

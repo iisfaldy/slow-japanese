@@ -4,6 +4,8 @@
 // (Chidori, Rasengan, Inferno Palm, Kamehameha, etc.) never detach or float away.
 
 import type { RiderSkin } from '../data/riderRpgData';
+import { getOverdriveCharacterStyle } from './overdriveCharacterMode';
+import { drawWayangFlashRider } from './wayangFlashRig';
 
 export interface Vec2 {
   x: number;
@@ -103,6 +105,117 @@ export function drawRiggedRider(
   const headTilt = pose.headTilt ?? 0;
   const t = pose.t;
   const scarfAmp = pose.scarfIntensity ?? 1;
+
+  if (getOverdriveCharacterStyle() === 'wayang') {
+    const sc = scale * 0.44;
+    const pelvisWorldX = anchorX;
+    const pelvisWorldY = anchorY + hipOffsetY * scale;
+    const footY = pelvisWorldY + 62 * sc;
+
+    const torsoRot = pose.bodyLean ?? 0;
+    const headRot = pose.headTilt ?? 0;
+    // Negate rig limb angles to match Wayang Canvas 2D rotate(+a) sign convention
+    const bSh = -(pose.backShoulder ?? -0.45);
+    const bEl = -(pose.backElbow ?? 0.5);
+    const fSh = -(pose.frontShoulder ?? 0.7);
+    const fEl = -(pose.frontElbow ?? 0.5);
+    const bHip = -(pose.backHip ?? -0.18);
+    const bKn = -(pose.backKnee ?? -0.2);
+    const fHip = -(pose.frontHip ?? 0.18);
+    const fKn = -(pose.frontKnee ?? -0.15);
+
+    // Optional soft aura glow behind the Wayang rig matching pose.auraColor
+    if (pose.auraColor) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(
+        pelvisWorldX,
+        pelvisWorldY - 10 * sc,
+        4 * sc,
+        pelvisWorldX,
+        pelvisWorldY - 10 * sc,
+        92 * sc
+      );
+      g.addColorStop(0, 'rgba(255,255,255,0.75)');
+      g.addColorStop(0.45, pose.auraColor);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(pelvisWorldX, pelvisWorldY - 10 * sc, 92 * sc, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawWayangFlashRider(ctx, pelvisWorldX, footY, skin, null, t, {
+      pose: 'idle',
+      scale: sc,
+      facing,
+      handGlow: pose.handGlow,
+      exactJoints: {
+        pelvisX: 0,
+        pelvisY: 0,
+        torsoRot,
+        headRot,
+        backHip: bHip,
+        backKnee: bKn,
+        backAnkle: -(bHip + bKn) * 0.35,
+        frontHip: fHip,
+        frontKnee: fKn,
+        frontAnkle: -(fHip + fKn) * 0.35,
+        backShoulder: bSh,
+        backElbow: bEl,
+        backWrist: 0,
+        frontShoulder: fSh,
+        frontElbow: fEl,
+        frontWrist: 0,
+        capeSwing: Math.max(-0.35, Math.min(0.45, torsoRot * 0.5 + Math.sin(t * 9) * 0.12)),
+        scarfWave: t * (7.5 + scarfAmp * 4.5),
+        sparkBoost: pose.auraColor ? 1.85 : 1.15,
+      },
+    });
+
+    // Exact forward kinematics matching Wayang bone hierarchy
+    const rotVec = (vx: number, vy: number, a: number): Vec2 => ({
+      x: vx * Math.cos(a) - vy * Math.sin(a),
+      y: vx * Math.sin(a) + vy * Math.cos(a),
+    });
+    const toWorldW = (lx: number, ly: number): Vec2 => ({
+      x: pelvisWorldX + lx * facing * sc,
+      y: pelvisWorldY + ly * sc,
+    });
+
+    const chestL = rotVec(0, -24, torsoRot);
+    const headL = rotVec(0, -52, torsoRot + headRot * 0.4);
+
+    const bShL = rotVec(-17, -28, torsoRot);
+    const bElVec = rotVec(0, 17, torsoRot + bSh);
+    const bHandVec = rotVec(0, 21, torsoRot + bSh + bEl);
+    const bHandL = { x: bShL.x + bElVec.x + bHandVec.x, y: bShL.y + bElVec.y + bHandVec.y };
+
+    const fShL = rotVec(17, -28, torsoRot);
+    const fElVec = rotVec(0, 17, torsoRot + fSh);
+    const fHandVec = rotVec(0, 21, torsoRot + fSh + fEl);
+    const fHandL = { x: fShL.x + fElVec.x + fHandVec.x, y: fShL.y + fElVec.y + fHandVec.y };
+
+    const bTh = rotVec(0, 30, bHip);
+    const bSn = rotVec(0, 30, bHip + bKn);
+    const bFootL = { x: -11 + bTh.x + bSn.x, y: 1 + bTh.y + bSn.y };
+
+    const fTh = rotVec(0, 30, fHip);
+    const fSn = rotVec(0, 30, fHip + fKn);
+    const fFootL = { x: 10 + fTh.x + fSn.x, y: 1 + fTh.y + fSn.y };
+
+    return {
+      hip: toWorldW(0, 0),
+      chest: toWorldW(chestL.x, chestL.y),
+      head: toWorldW(headL.x, headL.y),
+      leftHand: toWorldW(bHandL.x, bHandL.y),
+      rightHand: toWorldW(fHandL.x, fHandL.y),
+      leftFoot: toWorldW(bFootL.x, bFootL.y),
+      rightFoot: toWorldW(fFootL.x, fFootL.y),
+    };
+  }
 
   // Limb segment lengths (unscaled local pixel units)
   const TORSO_LEN = 16;

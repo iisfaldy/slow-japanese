@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { AppTheme } from '../types/lms';
+import { BrandLogoMark } from './BrandLogoMark';
 
 interface SplashScreenProps {
   onFinish: () => void;
@@ -235,19 +236,13 @@ const BlueYukkuriSplash: React.FC<{
 
       {/* Center Hero: Official App Icon + Brand Title + Tagline */}
       <div className="relative z-10 flex flex-col items-center text-center px-6 splash-enter">
-        <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-[2rem] overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.22)] ring-4 ring-white/25">
-          <img
-            src="/assets/aistudio/image_ae216f88_3bf239f6.jpg"
-            alt="yukkuri snail icon"
-            className="w-full h-full object-cover scale-[1.68]"
-          />
-        </div>
+        <BrandLogoMark className="w-28 h-28 sm:w-32 sm:h-32 rounded-[2rem] border-4 shadow-[0_20px_50px_rgba(0,0,0,0.22)] ring-4 ring-white/25" />
 
         <h1 className="mt-6 text-4xl sm:text-5xl font-extrabold tracking-tight leading-none">
-          yukkuri
+          Nihongoflash
         </h1>
         <p className="mt-2.5 text-sm sm:text-base font-medium tracking-wide text-white/90">
-          Slow Japanese, at Your Pace
+          Belajar Bahasa Jepang, Cepat &amp; Seru
         </p>
 
         {/* Subtle Loading Indicator */}

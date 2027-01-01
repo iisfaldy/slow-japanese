@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { JlptLevel } from '../types/lms';
 import { speakJapanese } from '../utils/japanese';
+import { recordArScan } from '../utils/achievements';
 
 interface ArBox {
   ymin: number;
@@ -236,6 +237,7 @@ export const ArCameraGame: React.FC<ArCameraGameProps> = ({
           setSelectedId((prev) => (detected.some((d) => d.id === prev) ? prev : detected[0].id));
         }
         setScanCount((c) => c + 1);
+        recordArScan();
         onLogStudyMinutes?.(1);
       } catch (err) {
         setScanError(err instanceof Error ? err.message : 'Scan error. Try again.');

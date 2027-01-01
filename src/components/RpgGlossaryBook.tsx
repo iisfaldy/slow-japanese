@@ -40,6 +40,7 @@ import {
   drawStageBackground,
   drawWeaponIcon,
 } from '../utils/riderSprites';
+import { drawWayangFlashRider } from '../utils/wayangFlashRig';
 
 type BookTab = 'armors' | 'swords' | 'shields' | 'skills' | 'pets' | 'auras';
 
@@ -83,6 +84,8 @@ interface RpgGlossaryBookProps {
   onEquipAura: (id: AuraId) => void;
   onSetEyeMode: (mode: 0 | 1 | 2) => void;
   onPreviewAuraZoom: (skill?: RiderSkill) => void;
+  characterStyle?: 'pixel' | 'wayang';
+  onChangeCharacterStyle?: (style: 'pixel' | 'wayang') => void;
   layoutMode?: 'mobile' | 'desktop';
 }
 
@@ -110,6 +113,8 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
   onEquipAura,
   onSetEyeMode,
   onPreviewAuraZoom,
+  characterStyle = 'wayang',
+  onChangeCharacterStyle,
   layoutMode = 'desktop',
 }) => {
   const [tab, setTab] = useState<BookTab>('swords');
@@ -146,12 +151,14 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
     return () => window.clearInterval(id);
   }, [tab]);
 
-  // Live animated hero + shield + weapon + pet + aura preview!
+  // Live animated hero + shield + weapon + pet + aura preview (supports BOTH Wayang & Pixel!)
   useEffect(() => {
     const canvas = previewRef.current;
     if (!canvas) return;
-    canvas.width = RPG_W;
-    canvas.height = RPG_H;
+    const isWayang = characterStyle === 'wayang';
+    const hd = isWayang ? 4 : 1;
+    canvas.width = RPG_W * hd;
+    canvas.height = RPG_H * hd;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -159,6 +166,8 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
     const t0 = performance.now();
     const tick = (now: number) => {
       const t = (now - t0) / 1000;
+      ctx.save();
+      ctx.scale(hd, hd);
       ctx.imageSmoothingEnabled = false;
       drawStageBackground(
         ctx,
@@ -169,16 +178,26 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
           : 'city_skyscrapers'
       );
       drawPetSprite(ctx, 72, 74, activePet, t, 1.15);
-      drawRiderSprite(ctx, 128, 56, activeSkin, activeWeapon, t, {
-        aura: tab === 'auras' || save.eyeSwordMode >= 1 ? equippedAura : null,
-        shield: activeShield,
-        eyeSwordMode: save.eyeSwordMode,
-      });
+      if (isWayang) {
+        ctx.imageSmoothingEnabled = true;
+        drawWayangFlashRider(ctx, 132, 110, activeSkin, activeWeapon, t, {
+          scale: 0.48,
+          aura: tab === 'auras' || save.eyeSwordMode >= 1 ? equippedAura : null,
+          shield: activeShield,
+        });
+      } else {
+        drawRiderSprite(ctx, 128, 56, activeSkin, activeWeapon, t, {
+          aura: tab === 'auras' || save.eyeSwordMode >= 1 ? equippedAura : null,
+          shield: activeShield,
+          eyeSwordMode: save.eyeSwordMode,
+        });
+      }
+      ctx.restore();
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [activePet, activeShield, activeSkin, activeWeapon, equippedAura, save.eyeSwordMode, save.selectedBackgroundId, tab]);
+  }, [activePet, activeShield, activeSkin, activeWeapon, characterStyle, equippedAura, save.eyeSwordMode, save.selectedBackgroundId, tab]);
 
   const totalBlock = Math.round(
     ((activeWeapon.isTwoHanded ? 0 : activeShield.blockPct) + activePet.blockBonus) * 100
@@ -201,8 +220,34 @@ export const RpgGlossaryBook: React.FC<RpgGlossaryBookProps> = ({
           <canvas
             ref={previewRef}
             className="w-full h-auto block"
-            style={{ imageRendering: 'pixelated' }}
+            style={{ imageRendering: characterStyle === 'pixel' ? 'pixelated' : 'auto' }}
           />
+          {onChangeCharacterStyle && (
+            <div className="absolute top-2 left-2 flex items-center rounded-xl bg-zinc-950/85 border border-zinc-700 p-0.5 shadow-md backdrop-blur-xs">
+              <button
+                type="button"
+                onClick={() => onChangeCharacterStyle('wayang')}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all ${
+                  characterStyle === 'wayang'
+                    ? 'bg-[#FFD21E] text-zinc-950'
+                    : 'text-zinc-300 hover:text-white'
+                }`}
+              >
+                Wayang
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeCharacterStyle('pixel')}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all ${
+                  characterStyle === 'pixel'
+                    ? 'bg-[#FFD21E] text-zinc-950'
+                    : 'text-zinc-300 hover:text-white'
+                }`}
+              >
+                Pixel
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => onPreviewAuraZoom()}

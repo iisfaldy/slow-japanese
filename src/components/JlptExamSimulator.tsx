@@ -5,6 +5,7 @@ import { openSourceApi } from '../services/openSourceApi';
 import { JlptListeningLab } from './JlptListeningLab';
 import { shuffleJlptQuestion } from '../utils/quizShuffle';
 import { speakJapanese } from '../utils/japanese';
+import { recordMockExamResult } from '../utils/achievements';
 import {
   buildUnifiedListeningQuestions,
   type UnifiedExamQuestion,
@@ -163,6 +164,7 @@ export const JlptExamSimulator: React.FC<JlptExamSimulatorProps> = ({
       setFinished(true);
       const correctCount = history.filter((h) => h.correct).length;
       onRecordQuizResult(correctCount, activeQuestions.length);
+      recordMockExamResult(correctCount, activeQuestions.length);
     } else {
       setQIdx((i) => i + 1);
       setChosenOpt(null);

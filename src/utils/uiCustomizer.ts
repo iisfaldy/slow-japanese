@@ -6,6 +6,10 @@ export type EditableCardId =
   | 'learn_finder'
   | 'learn_tracing'
   | 'learn_dictionary'
+  | 'learn_names'
+  | 'learn_prefectures'
+  | 'learn_pixel_cards'
+  | 'learn_articles'
   | 'game_flashcards'
   | 'game_duckhunt'
   | 'game_tiles'
@@ -100,6 +104,58 @@ export const EDITABLE_CARDS: EditableCardMeta[] = [
     defaultBgLight: '#F5F3FF',
     defaultBgDark: '#262212',
     defaultAccentLight: '#6D28D9',
+    defaultAccentDark: '#FFD21E',
+    defaultShowBadge: false,
+    defaultBadgeText: 'NEW',
+    defaultBadgeColor: '#EF4444',
+  },
+  {
+    id: 'learn_names',
+    section: 'learn',
+    title: 'Tebak Nama Jepang',
+    subtitle: 'Learn · 40 Nama Umum',
+    defaultBgLight: '#F0F9FF',
+    defaultBgDark: '#23221B',
+    defaultAccentLight: '#0369A1',
+    defaultAccentDark: '#FFD21E',
+    defaultShowBadge: false,
+    defaultBadgeText: 'NEW',
+    defaultBadgeColor: '#EF4444',
+  },
+  {
+    id: 'learn_prefectures',
+    section: 'learn',
+    title: 'Tebak Prefektur Jepang',
+    subtitle: 'Learn · 47 Prefektur',
+    defaultBgLight: '#ECFDF5',
+    defaultBgDark: '#1F1E18',
+    defaultAccentLight: '#047857',
+    defaultAccentDark: '#FFD21E',
+    defaultShowBadge: false,
+    defaultBadgeText: 'NEW',
+    defaultBadgeColor: '#EF4444',
+  },
+  {
+    id: 'learn_pixel_cards',
+    section: 'learn',
+    title: 'Pixel Kanji Flashcards',
+    subtitle: 'Learn · 60 Kartu Visual',
+    defaultBgLight: '#FFFBEB',
+    defaultBgDark: '#262212',
+    defaultAccentLight: '#B45309',
+    defaultAccentDark: '#FFD21E',
+    defaultShowBadge: false,
+    defaultBadgeText: 'NEW',
+    defaultBadgeColor: '#EF4444',
+  },
+  {
+    id: 'learn_articles',
+    section: 'learn',
+    title: 'Artikel & Wawasan Jepang',
+    subtitle: 'Learn · 61 Panduan Jepang',
+    defaultBgLight: '#FFF1F2',
+    defaultBgDark: '#2B281E',
+    defaultAccentLight: '#BE123C',
     defaultAccentDark: '#FFD21E',
     defaultShowBadge: false,
     defaultBadgeText: 'NEW',

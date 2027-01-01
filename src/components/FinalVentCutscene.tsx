@@ -15,6 +15,7 @@ import {
   drawRiderSprite,
 } from '../utils/riderSprites';
 import { drawRiggedRider } from '../utils/riderRig';
+import { setOverdriveCharacterStyle } from '../utils/overdriveCharacterMode';
 import { drawChoppedMonster, renderExtraOverdriveScene } from './overdriveScenesExtra';
 import { playOverdriveAudio } from '../utils/rpgAudio';
 import {
@@ -460,6 +461,9 @@ const SKY_THEMES: Record<UltimateKind, [string, string, string]> = {
   orbital_mecha_drop: ['#020617', '#1E293B', '#334155'],
   volcanic_gaia_eruption: ['#1C0302', '#431407', '#7C2D12'],
   astral_portal_armada: ['#020617', '#1E3A8A', '#312E81'],
+  hands_of_nightmare: ['#0A0118', '#2E1065', '#4C1D95'],
+  chain_of_prison_realm: ['#090414', '#1E1B4B', '#581C87'],
+  water_refresh_jutsu: ['#082F49', '#0284C7', '#38BDF8'],
 };
 
 export interface FinalVentCutsceneProps {
@@ -471,6 +475,7 @@ export interface FinalVentCutsceneProps {
   skill: RiderSkill;
   enemy: MonsterSpecies;
   eyeSwordMode: 0 | 1 | 2;
+  characterStyle?: 'pixel' | 'wayang';
   muted?: boolean;
   onComplete: () => void;
 }
@@ -484,6 +489,7 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
   skill,
   enemy,
   eyeSwordMode,
+  characterStyle = 'wayang',
   muted = false,
   onComplete,
 }) => {
@@ -495,6 +501,7 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    setOverdriveCharacterStyle(characterStyle);
     const kind: UltimateKind = skill.ultimateKind || 'exclusive';
     const isPortalDragon = kind === 'portal_dragon';
     const isPortalDragon10 = isPortalDragon10Kind(kind);
@@ -1740,9 +1747,10 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
     rafId = requestAnimationFrame(render);
     return () => {
       cancelAnimationFrame(rafId);
+      setOverdriveCharacterStyle('pixel');
       stopAudio();
     };
-  }, [aura, enemy, eyeSwordMode, muted, pet, shield, skill, skin, weapon]);
+  }, [aura, characterStyle, enemy, eyeSwordMode, muted, pet, shield, skill, skin, weapon]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-2 sm:p-4">
@@ -1750,7 +1758,7 @@ export const FinalVentCutscene: React.FC<FinalVentCutsceneProps> = ({
         <canvas
           ref={canvasRef}
           className="w-full h-full block"
-          style={{ imageRendering: 'pixelated' }}
+          style={{ imageRendering: characterStyle === 'wayang' ? 'auto' : 'pixelated' }}
         />
         <button
           type="button"

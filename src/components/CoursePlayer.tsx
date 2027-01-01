@@ -382,9 +382,31 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({
     }
   }, [safeSectionIndex, activeLesson?.id]);
 
-  const scrollToTop = () => {
-    containerTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollToTop = (behavior: ScrollBehavior = 'auto') => {
+    const el = containerTopRef.current;
+    if (el) {
+      el.scrollIntoView({ behavior, block: 'start' });
+      let parent: HTMLElement | null = el.parentElement;
+      while (parent) {
+        if (parent.scrollHeight > parent.clientHeight && parent.scrollTop > 0) {
+          parent.scrollTo({ top: 0, behavior });
+        }
+        parent = parent.parentElement;
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior });
+    }
   };
+
+  const didMountScrollRef = useRef(false);
+  useEffect(() => {
+    if (!didMountScrollRef.current) {
+      didMountScrollRef.current = true;
+      return;
+    }
+    scrollToTop('auto');
+  }, [course.id, activeLesson?.id, safeSectionIndex, mobileLessonOpen]);
 
   const openLesson = (lessonId: string) => {
     setActiveLessonId(lessonId);
@@ -393,7 +415,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({
     if (isMobile) {
       setMobileLessonOpen(true);
     }
-    scrollToTop();
+    scrollToTop('auto');
   };
 
   const goToSection = (idx: number) => {
@@ -401,6 +423,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({
     const clamped = Math.max(0, Math.min(idx, lessonSections.length - 1));
     setSectionIndex(clamped);
     setMaterialPickerOpen(false);
+    scrollToTop('auto');
   };
 
   const handleNextStep = () => {

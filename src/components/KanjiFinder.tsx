@@ -20,6 +20,7 @@ import type {
   KanjiFinderResponse,
 } from '../types/lms';
 import { speakJapanese } from '../utils/japanese';
+import { recordKanjiScan } from '../utils/achievements';
 
 interface KanjiFinderProps {
   masteredKanji: string[];
@@ -213,6 +214,7 @@ export const KanjiFinder: React.FC<KanjiFinderProps> = ({
       const res = await openSourceApi.findKanjiFromImage(mode, base64, mimeType);
       setResult(res);
       if (res.candidates.length > 0) {
+        recordKanjiScan();
         await loadCandidateDetail(res.candidates[0]);
       } else {
         setErrorMsg(

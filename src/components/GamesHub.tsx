@@ -11,6 +11,7 @@ import { LetterTracing } from './LetterTracing';
 import { TheatreImmersion } from './TheatreImmersion';
 import { FlashRiderRpg } from './FlashRiderRpg';
 import { FishingGameView } from './FishingGameView';
+import { ShogiGame } from './ShogiGame';
 import { NewStarburstBadge } from './NewStarburstBadge';
 import { UiCustomizerPanel } from './UiCustomizerPanel';
 import { useUiCustomizer } from '../utils/uiCustomizer';
@@ -22,7 +23,7 @@ import {
   useUiLayoutCustomizer,
 } from '../utils/uiLayoutCustomizer';
 
-export type GameKind = 'hub' | 'rpg' | 'fishing' | 'flashcards' | 'duckhunt' | 'tiles' | 'sound' | 'speak' | 'ar' | 'tracing' | 'theatre';
+export type GameKind = 'hub' | 'rpg' | 'fishing' | 'shogi' | 'flashcards' | 'duckhunt' | 'tiles' | 'sound' | 'speak' | 'ar' | 'tracing' | 'theatre';
 
 interface GamesHubProps {
   highScore: number;
@@ -448,6 +449,17 @@ const FishingGameIcon: React.FC = () => (
   </svg>
 );
 
+const ShogiGameIcon: React.FC = () => (
+  <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-xs" aria-hidden="true">
+    <rect x="10" y="10" width="60" height="60" rx="14" fill="#6B4423" stroke="#18181B" strokeWidth="2.5" />
+    <rect x="16" y="16" width="48" height="48" rx="8" fill="#E6BE7A" />
+    <polygon points="40,19 56,28 60,60 20,60 24,28" fill="#FBE6B8" stroke="#4A2E14" strokeWidth="2.5" strokeLinejoin="round" />
+    <text x="40" y="45" textAnchor="middle" dominantBaseline="central" fontSize="22" fontWeight="900" fill="#18181B" className="jp-font">
+      将
+    </text>
+  </svg>
+);
+
 export const GamesHub: React.FC<GamesHubProps> = ({
   highScore,
   masteredKanji,
@@ -601,6 +613,25 @@ export const GamesHub: React.FC<GamesHubProps> = ({
     );
   }
 
+  if (activeGame === 'shogi') {
+    return (
+      <div className="space-y-2.5 flex-1 flex flex-col">
+        <div className="flex items-center">
+          <button
+            type="button"
+            onClick={() => selectGame('hub')}
+            aria-label="Back to Games"
+            title="Back to Games"
+            className="w-9 h-9 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-900 flex items-center justify-center shrink-0 transition-colors active:scale-[0.96]"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+        </div>
+        <ShogiGame onLogStudyMinutes={onLogStudyMinutes} layoutMode={layoutMode} />
+      </div>
+    );
+  }
+
   if (activeGame !== 'hub') {
     return (
       <div className="space-y-2.5 flex-1 flex flex-col">
@@ -684,35 +715,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
         );
       })()}
 
-      {/* Featured Turn-Based Pixel RPG Card */}
-      <button
-        type="button"
-        onClick={() => selectGame('rpg')}
-        className="w-full text-left rounded-3xl bg-[#11110E] hover:bg-zinc-900 border-2 border-zinc-950 p-4 flex items-center gap-4 text-white transition-all shadow-sm active:scale-[0.99]"
-      >
-        <div className="w-16 h-20 rounded-2xl bg-white border-2 border-[#FFD21E] overflow-hidden shrink-0">
-          <img
-            src="/assets/aistudio/image_787da845_2abbac01.jpg"
-            alt="Flash Rider RPG"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-contain object-top bg-white"
-          />
-        </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="text-[11px] font-bold text-[#FFD21E]">
-            New · Turn-Based Pixel RPG
-          </div>
-          <div className="font-extrabold text-base text-white leading-tight">
-            Flash Rider: Kana &amp; Kanji Quest
-          </div>
-          <p className="text-[11px] text-zinc-300 leading-snug line-clamp-2">
-            Unlock Dual Kana Blades, armor forms &amp; N5 skills (火・水・川・木・風) by clearing lessons and bosses.
-          </p>
-        </div>
-        <span className="w-10 h-10 rounded-xl bg-[#FFD21E] text-zinc-950 flex items-center justify-center shrink-0">
-          <Swords className="w-5 h-5" />
-        </span>
-      </button>
+      {/* Games Grid */}
 
       {/* Category Game Tiles Grid */}
       {(() => {
@@ -1037,6 +1040,57 @@ export const GamesHub: React.FC<GamesHubProps> = ({
                   </div>
                   <div className="text-[11px] font-bold mt-2 text-sky-700">
                     Go Fishing →
+                  </div>
+                </div>
+              </button>
+
+              {/* Card 8: Shogi & Full Tutorial */}
+              <button
+                type="button"
+                onClick={() => selectGame('shogi')}
+                className="relative text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-col justify-between gap-3 transition-all shadow-xs active:scale-[0.98]"
+              >
+                <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
+                  <NewStarburstBadge label="NEW" bgColor="#B45309" />
+                </div>
+                <div className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-black/5 bg-[#FAF2E1]">
+                  <div className="relative z-10 drop-shadow-sm">
+                    <ShogiGameIcon />
+                  </div>
+                </div>
+                <div>
+                  <div className="font-extrabold text-sm text-zinc-950 leading-snug">
+                    Shogi &amp; Tutorial
+                  </div>
+                  <div className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+                    <span className="jp-font">将棋</span> · Papan 9×9, AI &amp; 15 diagram
+                  </div>
+                  <div className="text-[11px] font-bold mt-2 text-amber-800">
+                    Main &amp; Belajar →
+                  </div>
+                </div>
+              </button>
+
+              {/* Card 9: Flash Rider RPG (Standard card, same styling as other games) */}
+              <button
+                type="button"
+                onClick={() => selectGame('rpg')}
+                className="relative text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-col justify-between gap-3 transition-all shadow-xs active:scale-[0.98]"
+              >
+                <div className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-black/5 bg-amber-50">
+                  <div className="relative z-10 w-14 h-14 rounded-2xl bg-[#FFD21E] border-2 border-zinc-950 flex items-center justify-center text-zinc-950">
+                    <Swords className="w-7 h-7" />
+                  </div>
+                </div>
+                <div>
+                  <div className="font-extrabold text-sm text-zinc-950 leading-snug">
+                    Flash Rider
+                  </div>
+                  <div className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+                    Kana &amp; Kanji turn-based RPG
+                  </div>
+                  <div className="text-[11px] font-bold mt-2 text-amber-700">
+                    Play Quest →
                   </div>
                 </div>
               </button>

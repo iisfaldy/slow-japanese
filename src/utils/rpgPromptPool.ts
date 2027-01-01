@@ -188,6 +188,125 @@ const STANDALONE_CONTEXT_KANJI = new Set<string>([
 
 const VERB_OKURIGANA_RE = /^[\u4e00-\u9faf]+[\u3041-\u3096]+$/;
 const VERB_ENDING_RE = /[うくぐすつぬぶむる]$/;
+const I_ADJ_OKURIGANA_RE = /^[\u4e00-\u9faf]+[\u3041-\u3096]*い$/;
+
+type PromptCategory =
+  | 'jukugo'
+  | 'jukugo_verb'
+  | 'jukugo_adj'
+  | 'single_adj'
+  | 'single_kanji'
+  | 'single_verb';
+
+function makeAdjective(
+  level: JlptLevel,
+  question: string,
+  answer: string,
+  romaji: string,
+  meaningId: string,
+  usage: string,
+  exampleJp: string,
+  exampleRomaji: string,
+  exampleId: string
+): PromptEntry {
+  return {
+    question,
+    answer,
+    hint: `${level} 形容詞 · Read in ひらがな`,
+    speakText: answer,
+    detail: { kanji: question, reading: answer, romaji, meaningId, jlpt: level, usage, exampleJp, exampleRomaji, exampleId },
+  };
+}
+
+function classifyPromptCategory(entry: PromptEntry): PromptCategory {
+  const q = entry.question;
+  const h = entry.hint || '';
+  const u = (entry.detail?.usage || '').toLowerCase();
+  const kanjiMatches = q.match(/[\u4e00-\u9faf]/g) || [];
+  const kanjiCount = kanjiMatches.length;
+
+  const isVerb = h.includes('動詞') || u.includes('verb') || u.includes('kata kerja') || (VERB_OKURIGANA_RE.test(q) && VERB_ENDING_RE.test(q) && !q.endsWith('い'));
+  const isAdj =
+    h.includes('形容詞') ||
+    u.includes('adj') ||
+    u.includes('kata sifat') ||
+    u.includes('形容') ||
+    (I_ADJ_OKURIGANA_RE.test(q) && kanjiCount >= 1);
+
+  if (kanjiCount >= 2 && isVerb) return 'jukugo_verb';
+  if (kanjiCount >= 2 && isAdj) return 'jukugo_adj';
+  if (kanjiCount >= 2) return 'jukugo';
+  if (kanjiCount === 1 && isAdj) return 'single_adj';
+  if (kanjiCount === 1 && isVerb) return 'single_verb';
+  return 'single_kanji';
+}
+
+// Curated single & compound adjectives + compound verbs per level for rich boss battles
+const BOSS_EXTRA_BANK: Record<JlptLevel, PromptEntry[]> = {
+  N5: [
+    makeAdjective('N5', '大きい', 'おおきい', 'ookii', 'Besar', 'Kata sifat -i (kanji tunggal).', '大きい竜が現れた。', 'Ookii ryuu ga arawareta.', 'Seekor naga besar muncul.'),
+    makeAdjective('N5', '小さい', 'ちいさい', 'chiisai', 'Kecil', 'Kata sifat -i (kanji tunggal).', '小さい光が揺れる。', 'Chiisai hikari ga yureru.', 'Cahaya kecil bergoyang.'),
+    makeAdjective('N5', '高い', 'たかい', 'takai', 'Tinggi / Mahal', 'Kata sifat -i (kanji tunggal).', '高い山を登る。', 'Takai yama wo noboru.', 'Mendaki gunung tinggi.'),
+    makeAdjective('N5', '強い', 'つよい', 'tsuyoi', 'Kuat', 'Kata sifat -i (kanji tunggal).', '強い敵と戦う。', 'Tsuyoi teki to tatakau.', 'Bertarung melawan musuh kuat.'),
+    makeAdjective('N5', '新しい', 'あたらしい', 'atarashii', 'Baru', 'Kata sifat -i (kanji tunggal).', '新しい剣を手に入れた。', 'Atarashii ken wo te ni ireta.', 'Mendapatkan pedang baru.'),
+    makeAdjective('N5', '元気', 'げんき', 'genki', 'Sehat / Bersemangat', 'Jukugo kata sifat -na.', '今日も元気です。', 'Kyou mo genki desu.', 'Hari ini juga sehat.'),
+    makeAdjective('N5', '有名', 'ゆうめい', 'yuumei', 'Terkenal', 'Jukugo kata sifat -na.', '有名な城を訪れた。', 'Yuumei na shiro wo otozureta.', 'Mengunjungi kastel terkenal.'),
+    makeVerb('N5', '勉強する', 'べんきょうする', 'benkyou suru', 'Belajar', 'Jukugo kata kerja.', '毎日漢字を勉強する。', 'Mainichi kanji wo benkyou suru.', 'Belajar kanji setiap hari.'),
+    makeVerb('N5', '買い物する', 'かいものする', 'kaimono suru', 'Berbelanja', 'Jukugo kata kerja.', '駅で買い物する。', 'Eki de kaimono suru.', 'Berbelanja di stasiun.'),
+  ],
+  N4: [
+    makeAdjective('N4', '安全', 'あんぜん', 'anzen', 'Aman', 'Jukugo kata sifat -na.', 'ここは安全な町だ。', 'Koko wa anzen na machi da.', 'Ini adalah kota yang aman.'),
+    makeAdjective('N4', '危険', 'きけん', 'kiken', 'Berbahaya', 'Jukugo kata sifat -na.', '危険な道を通る。', 'Kiken na michi wo tooru.', 'Melewati jalan berbahaya.'),
+    makeAdjective('N4', '大切', 'たいせつ', 'taisetsu', 'Penting / Berharga', 'Jukugo kata sifat -na.', '大切な仲間を守る。', 'Taisetsu na nakama wo mamoru.', 'Melindungi rekan yang berharga.'),
+    makeAdjective('N4', '特別', 'とくべつ', 'tokubetsu', 'Spesial / Khusus', 'Jukugo kata sifat -na.', '特別な力を秘めている。', 'Tokubetsu na chikara wo himete iru.', 'Menyimpan kekuatan khusus.'),
+    makeAdjective('N4', '深い', 'ふかい', 'fukai', 'Dalam', 'Kata sifat -i (kanji tunggal).', '深い海へ潜る。', 'Fukai umi e moguru.', 'Menyelam ke laut dalam.'),
+    makeAdjective('N4', '速い', 'はやい', 'hayai', 'Cepat', 'Kata sifat -i (kanji tunggal).', '速い風のように走る。', 'Hayai kaze no you ni hashiru.', 'Berlari secepat angin.'),
+    makeAdjective('N4', '重い', 'おもい', 'omoi', 'Berat', 'Kata sifat -i (kanji tunggal).', '重い盾を構える。', 'Omoi tate wo kamaeru.', 'Mengangkat perisai berat.'),
+    makeAdjective('N4', '暗い', 'くらい', 'kurai', 'Gelap', 'Kata sifat -i (kanji tunggal).', '暗い森を進む。', 'Kurai mori wo susumu.', 'Melangkah di hutan gelap.'),
+    makeVerb('N4', '出発する', 'しゅっぱつする', 'shuppatsu suru', 'Berangkat', 'Jukugo kata kerja.', '朝早く出発する。', 'Asa hayaku shuppatsu suru.', 'Berangkat pagi-pagi.'),
+    makeVerb('N4', '準備する', 'じゅんびする', 'junbi suru', 'Mempersiapkan', 'Jukugo kata kerja.', '旅の道具を準備する。', 'Tabi no dougu wo junbi suru.', 'Mempersiapkan perlengkapan perjalanan.'),
+    makeVerb('N4', '練習する', 'れんしゅうする', 'renshuu suru', 'Berlatih', 'Jukugo kata kerja.', '技を何度も練習する。', 'Waza wo nando mo renshuu suru.', 'Melatih jurus berkali-kali.'),
+  ],
+  N3: [
+    makeAdjective('N3', '正確', 'せいかく', 'seikaku', 'Akurat / Tepat', 'Jukugo kata sifat -na.', '正確な読み方を選ぶ。', 'Seikaku na yomikata wo erabu.', 'Memilih cara baca yang tepat.'),
+    makeAdjective('N3', '重要', 'じゅうよう', 'juuyou', 'Penting / Krusial', 'Jukugo kata sifat -na.', '重要な決断を下す。', 'Juuyou na ketsudan wo kudasu.', 'Membuat keputusan penting.'),
+    makeAdjective('N3', '複雑', 'ふくざつ', 'fukuzatsu', 'Rumit / Kompleks', 'Jukugo kata sifat -na.', '複雑な紋様が刻まれている。', 'Fukuzatsu na monyou ga kizamarete iru.', 'Ukiran motif rumit terukir di sana.'),
+    makeAdjective('N3', '鋭い', 'するどい', 'surudoi', 'Tajam', 'Kata sifat -i (kanji tunggal).', '鋭い牙が光った。', 'Surudoi kiba ga hikatta.', 'Taring tajam berkilau.'),
+    makeAdjective('N3', '激しい', 'はげしい', 'hageshii', 'Hebat / Sengit', 'Kata sifat -i (kanji tunggal).', '激しい嵐が吹き荒れる。', 'Hageshii arashi ga fukiareru.', 'Badai hebat bertiup kencang.'),
+    makeAdjective('N3', '美しい', 'うつくしい', 'utsukushii', 'Indah / Cantik', 'Kata sifat -i (kanji tunggal).', '美しい星空を見上げる。', 'Utsukushii hoshizora wo miageru.', 'Menatap langit berbintang indah.'),
+    makeAdjective('N3', '優しい', 'やさしい', 'yasashii', 'Lembut / Baik hati', 'Kata sifat -i (kanji tunggal).', '優しい光が包む。', 'Yasashii hikari ga tsutsumu.', 'Cahaya lembut menyelimuti.'),
+    makeVerb('N3', '挑戦する', 'ちょうせんする', 'chousen suru', 'Menantang', 'Jukugo kata kerja.', '最強の竜に挑戦する。', 'Saikyou no ryuu ni chousen suru.', 'Menantang naga terkuat.'),
+    makeVerb('N3', '発見する', 'はっけんする', 'hakken suru', 'Menemukan', 'Jukugo kata kerja.', '古い化石を発見する。', 'Furui kaseki wo hakken suru.', 'Menemukan fosil kuno.'),
+    makeVerb('N3', '引き受ける', 'ひきうける', 'hikiukeru', 'Menanggung / Menerima tugas', 'Jukugo kata kerja majemuk.', '難しい役目を引き受ける。', 'Muzukashii yakume wo hikiukeru.', 'Menerima tugas sulit.'),
+  ],
+  N2: [
+    makeAdjective('N2', '強烈', 'きょうれつ', 'kyouretsu', 'Dahsyat / Sangat kuat', 'Jukugo kata sifat -na.', '強烈な光線を放った。', 'Kyouretsu na kousen wo hanatta.', 'Menembakkan sinar yang dahsyat.'),
+    makeAdjective('N2', '勇敢', 'ゆうかん', 'yuukan', 'Berani / Gagah', 'Jukugo kata sifat -na.', '勇敢な戦士が立ち向かう。', 'Yuukan na senshi ga tachimukau.', 'Prajurit berani menghadapi lawan.'),
+    makeAdjective('N2', '壮大', 'そうだい', 'soudai', 'Megah / Luar biasa luas', 'Jukugo kata sifat -na.', '壮大な物語が始まる。', 'Soudai na monogatari ga hajimaru.', 'Kisah megah dimulai.'),
+    makeAdjective('N2', '厳粛', 'げんしゅく', 'genshuku', 'Khidmat / Agung', 'Jukugo kata sifat -na.', '厳粛な空気が流れる。', 'Genshuku na kuuki ga nagareru.', 'Suasana khidmat mengalir.'),
+    makeAdjective('N2', '険しい', 'けわしい', 'kewashii', 'Curam / Terjal', 'Kata sifat -i (kanji tunggal).', '険しい谷を越える。', 'Kewashii tani wo koeru.', 'Melewati lembah terjal.'),
+    makeAdjective('N2', '尊い', 'とうとい', 'toutoi', 'Mulia / Berharga', 'Kata sifat -i (kanji tunggal).', '尊い命を守る。', 'Toutoi inochi wo mamoru.', 'Melindungi nyawa yang mulia.'),
+    makeAdjective('N2', '厚い', 'あつい', 'atsui', 'Tebal', 'Kata sifat -i (kanji tunggal).', '厚い鱗が体を覆う。', 'Atsui uroko ga karada wo oou.', 'Sisik tebal menutupi tubuh.'),
+    makeVerb('N2', '突破する', 'とっぱする', 'toppa suru', 'Menembus batas', 'Jukugo kata kerja.', '闇の結界を突破する。', 'Yami no kekkai wo toppa suru.', 'Menembus penghalang kegelapan.'),
+    makeVerb('N2', '立ち向かう', 'たちむかう', 'tachimukau', 'Menghadapi dengan berani', 'Jukugo kata kerja majemuk.', '巨大な竜に立ち向かう。', 'Kyodai na ryuu ni tachimukau.', 'Menghadapi naga raksasa.'),
+    makeVerb('N2', '解き放つ', 'ときはなつ', 'tokihanatsu', 'Melepaskan kekuatan', 'Jukugo kata kerja majemuk.', '封印された力を解き放つ。', 'Fuuin sareta chikara wo tokihanatsu.', 'Melepaskan kekuatan tersegel.'),
+  ],
+  N1: [
+    makeAdjective('N1', '壮絶', 'そうぜつ', 'souzetsu', 'Luar biasa sengit / Heroik', 'Jukugo kata sifat -na.', '壮絶な戦いの幕開け。', 'Souzetsu na tatakai no makuake.', 'Pembukaan pertempuran yang luar biasa sengit.'),
+    makeAdjective('N1', '冷徹', 'れいてつ', 'reitetsu', 'Dingin tajam / Tenang mematikan', 'Jukugo kata sifat -na.', '冷徹な瞳で見据える。', 'Reitetsu na hitomi de misueru.', 'Menatap dengan mata yang dingin tajam.'),
+    makeAdjective('N1', '崇高', 'すうこう', 'suukou', 'Luhur / Agung mulia', 'Jukugo kata sifat -na.', '崇高な志を貫く。', 'Suukou na kokorozashi wo tsuranuku.', 'Meneguhkan cita-cita luhur.'),
+    makeAdjective('N1', '頑強', 'がんきょう', 'gankyou', 'Kokoh tangguh tak tergoyahkan', 'Jukugo kata sifat -na.', '頑強な骨の鎧。', 'Gankyou na hone no yoroi.', 'Zirah tulang yang kokoh tangguh.'),
+    makeAdjective('N1', '凄まじい', 'すさまじい', 'susamajii', 'Dahsyat mengerikan', 'Kata sifat -i (kanji tunggal).', '凄まじい雷が落ちた。', 'Susamajii kaminari ga ochita.', 'Petir dahsyat menyambar.'),
+    makeAdjective('N1', '輝かしい', 'かがやかしい', 'kagayakashii', 'Gemilang / Cemerlang', 'Kata sifat -i (kanji tunggal).', '輝かしい勝利を掴む。', 'Kagayakashii shouri wo tsukamu.', 'Meraih kemenangan gemilang.'),
+    makeAdjective('N1', '清い', 'きよい', 'kiyoi', 'Suci / Jernih murni', 'Kata sifat -i (kanji tunggal).', '清い風が吹き抜ける。', 'Kiyoi kaze ga fukinukeru.', 'Angin jernih berembus lewat.'),
+    makeVerb('N1', '覚醒する', 'かくせいする', 'kakusei suru', 'Bangkit / Terjaga penuh', 'Jukugo kata kerja.', '古の龍が覚醒する。', 'Inishie no ryuu ga kakusei suru.', 'Naga kuno bangkit.'),
+    makeVerb('N1', '凌駕する', 'りょうがする', 'ryouga suru', 'Melampaui batas lawan', 'Jukugo kata kerja.', '伝説の技を凌駕する。', 'Densetsu no waza wo ryouga suru.', 'Melampaui jurus legendaris.'),
+    makeVerb('N1', '撃ち抜く', 'うちぬく', 'uchinuku', 'Menembak tembus', 'Jukugo kata kerja majemuk.', '光の矢で核心を撃ち抜く。', 'Hikari no ya de kakushin wo uchinuku.', 'Menembus inti dengan panah cahaya.'),
+  ],
+};
+
+// Sliding anti-repeat history for long Boss battles so every question stays fresh!
+const recentBossQuestions: Record<string, string[]> = {};
 
 // Curated Jukugo reading banks with full Indonesian meanings, romaji & example sentences
 const FALLBACK_JUKUGO: Record<JlptLevel, PromptEntry[]> = {
@@ -458,9 +577,9 @@ for (const entry of KATAKANA_TO_HIRAGANA_POOL) {
   registerDetail(entry.answer, entry.question, entry.detail);
 }
 
-// Seed from curated FALLBACK_JUKUGO
+// Seed from curated FALLBACK_JUKUGO + BOSS_EXTRA_BANK
 for (const lvl of Object.keys(FALLBACK_JUKUGO) as JlptLevel[]) {
-  for (const entry of FALLBACK_JUKUGO[lvl]) {
+  for (const entry of [...FALLBACK_JUKUGO[lvl], ...BOSS_EXTRA_BANK[lvl]]) {
     registerDetail(entry.answer, entry.question, entry.detail);
   }
 }
@@ -503,7 +622,8 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
       const isJukugo = w.length >= 2 && /[\u4e00-\u9faf]{2,}/.test(w);
       const isVerbOkurigana =
         w.length >= 2 && VERB_OKURIGANA_RE.test(w) && VERB_ENDING_RE.test(w);
-      if (!isJukugo && !isVerbOkurigana) continue;
+      const isAdjOkurigana = w.length >= 2 && I_ADJ_OKURIGANA_RE.test(w);
+      if (!isJukugo && !isVerbOkurigana && !isAdjOkurigana) continue;
       if (!v.reading) continue;
       const hira = toHiragana(v.reading);
       if (!isPureKanaReading(hira) || hira.length > 8) continue;
@@ -534,7 +654,7 @@ export function preloadTierLibrary(level: JlptLevel): Promise<void> {
       jList.push({
         question: w,
         answer: hira,
-        hint: `${level} ${isVerbOkurigana ? '動詞' : '熟語'} · Read in ひらがな`,
+        hint: `${level} ${isAdjOkurigana ? '形容詞' : isVerbOkurigana ? '動詞' : '熟語'} · Read in ひらがな`,
         speakText: hira,
         detail,
       });
@@ -645,7 +765,7 @@ function pickChapterIslandBucket(
   return bucket.length >= 2 ? bucket : activeChapterPool;
 }
 
-export function buildStagePrompt(stage: BossStage): BattlePrompt {
+export function buildStagePrompt(stage: BossStage, isBossFight = false): BattlePrompt {
   let basePool: PromptEntry[];
 
   if (stage.promptMode === 'katakana') {
@@ -654,9 +774,11 @@ export function buildStagePrompt(stage: BossStage): BattlePrompt {
     basePool = liveJukugoCache.N5?.length ? liveJukugoCache.N5 : FALLBACK_JUKUGO.N5;
   } else {
     const lvl = (stage.tier in FALLBACK_JUKUGO ? stage.tier : 'N5') as JlptLevel;
-    const curated = FALLBACK_JUKUGO[lvl];
+    const curated = isBossFight
+      ? [...FALLBACK_JUKUGO[lvl], ...BOSS_EXTRA_BANK[lvl]]
+      : FALLBACK_JUKUGO[lvl];
     const live = liveJukugoCache[lvl];
-    // Merge curated entries first (with guaranteed Indonesian romaji examples) + unique live entries
+    // Merge curated entries first (with guaranteed Indonesian romaji examples) + ALL unique live entries
     if (live?.length) {
       const seen = new Set(curated.map((c) => c.question));
       basePool = [...curated, ...live.filter((x) => !seen.has(x.question))];
@@ -668,18 +790,73 @@ export function buildStagePrompt(stage: BossStage): BattlePrompt {
   const totalIslandsInTier = stage.tier === 'KANA' ? 2 : stage.tier === 'N5' ? 5 : 7;
   const chapter: 1 | 2 | 3 = stage.chapter || 1;
   const totalChapters = stage.tier === 'KANA' ? 1 : 3;
+
+  // For BOSS fights: unlock the ENTIRE database for that JLPT level (no chapter/island slicing!)
   const pool =
-    stage.promptMode === 'katakana'
+    stage.promptMode === 'katakana' || isBossFight
       ? basePool
       : pickChapterIslandBucket(basePool, chapter, totalChapters, stage.islandIndexInTier, totalIslandsInTier);
 
-  // Strongly prioritize verbs (動詞) & jukugo (熟語) — allow contextual single kanji ~12% of the time
-  const multiOrVerb = pool.filter((p) => p.question.length >= 2);
-  const effectivePool =
-    stage.promptMode !== 'katakana' && multiOrVerb.length >= 2 && Math.random() < 0.88
-      ? multiOrVerb
-      : pool;
-  const target = effectivePool[Math.floor(Math.random() * effectivePool.length)];
+  let target: PromptEntry;
+  if (isBossFight && stage.promptMode !== 'katakana') {
+    // Anti-repeat sliding buffer so long dragon boss battles keep cycling fresh kanji across the whole DB!
+    const historyKey = stage.tier;
+    const recent = recentBossQuestions[historyKey] || [];
+    const freshPool = pool.filter((p) => !recent.includes(p.question));
+    const sourcePool = freshPool.length >= 4 ? freshPool : pool;
+
+    // Group into the 6 requested priority categories
+    const buckets: Record<PromptCategory, PromptEntry[]> = {
+      jukugo: [],
+      jukugo_verb: [],
+      jukugo_adj: [],
+      single_adj: [],
+      single_kanji: [],
+      single_verb: [],
+    };
+    for (const entry of sourcePool) {
+      buckets[classifyPromptCategory(entry)].push(entry);
+    }
+
+    // Priority weighting in requested order:
+    // 1. jukugo, 2. jukugo verb, 3. jukugo adj, 4. single adj, 5. single kanji, 6. single verb
+    const weightedOrder: [PromptCategory, number][] = [
+      ['jukugo', 30],
+      ['jukugo_verb', 22],
+      ['jukugo_adj', 18],
+      ['single_adj', 12],
+      ['single_kanji', 10],
+      ['single_verb', 8],
+    ];
+    const available = weightedOrder.filter(([cat]) => buckets[cat].length > 0);
+    if (available.length > 0) {
+      const totalW = available.reduce((acc, [, w]) => acc + w, 0);
+      let roll = Math.random() * totalW;
+      let chosenCat = available[0][0];
+      for (const [cat, w] of available) {
+        roll -= w;
+        if (roll <= 0) {
+          chosenCat = cat;
+          break;
+        }
+      }
+      const chosenList = buckets[chosenCat];
+      target = chosenList[Math.floor(Math.random() * chosenList.length)];
+    } else {
+      target = sourcePool[Math.floor(Math.random() * sourcePool.length)];
+    }
+
+    const maxHistory = Math.min(80, Math.max(12, Math.floor(pool.length * 0.6)));
+    recentBossQuestions[historyKey] = [...recent, target.question].slice(-maxHistory);
+  } else {
+    // Strongly prioritize verbs (動詞) & jukugo (熟語) — allow contextual single kanji ~12% of the time
+    const multiOrVerb = pool.filter((p) => p.question.length >= 2);
+    const effectivePool =
+      stage.promptMode !== 'katakana' && multiOrVerb.length >= 2 && Math.random() < 0.88
+        ? multiOrVerb
+        : pool;
+    target = effectivePool[Math.floor(Math.random() * effectivePool.length)];
+  }
   const distinctWrongEntries: PromptEntry[] = [];
   const seenAnswers = new Set<string>([target.answer]);
   for (const p of basePool) {

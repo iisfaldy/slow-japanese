@@ -165,6 +165,19 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidArticleComment(data) {
+      return data.keys().hasAll(['commentId', 'articleId', 'articleTitle', 'authorAlias', 'body', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['commentId', 'articleId', 'articleTitle', 'authorAlias', 'body', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.commentId)
+        && isValidId(data.articleId)
+        && data.articleTitle is string && data.articleTitle.size() >= 1 && data.articleTitle.size() <= 200
+        && data.authorAlias is string && data.authorAlias.size() >= 1 && data.authorAlias.size() <= 60
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 1000
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function parentCourse(courseId) {
       return get(/databases/$(database)/documents/courses/$(courseId)).data;
     }
@@ -361,6 +374,30 @@ service cloud.firestore {
             && (parentCourse(courseId).authorId == request.auth.uid || isAdmin() || (parentCourse(courseId).coverType == 'openjlpt' && isCurriculumEditor()));
         }
       }
+    }
+
+    // Anonymous Article Comments (pending by default, public reads only when approved, admin moderation)
+    match /articleComments/{commentId} {
+      allow get: if isValidId(commentId) && (existing().status == 'approved' || isAdmin());
+      allow list: if resource.data.status == 'approved' || isAdmin();
+      allow create: if isValidId(commentId)
+        && isValidArticleComment(incoming())
+        && incoming().commentId == commentId
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(commentId)
+        && isAdmin()
+        && isValidArticleComment(incoming())
+        && incoming().commentId == existing().commentId
+        && incoming().articleId == existing().articleId
+        && incoming().articleTitle == existing().articleTitle
+        && incoming().authorAlias == existing().authorAlias
+        && incoming().body == existing().body
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(commentId) && isAdmin();
     }
   }
 }

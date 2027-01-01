@@ -12,6 +12,7 @@ import { TRACING_KANA_PRESETS } from '../data/kanaLibrary';
 import { openSourceApi } from '../services/openSourceApi';
 import type { StrokeOrderData } from '../types/lms';
 import { soundEffects, speakJapanese } from '../utils/japanese';
+import { recordTracingAttempt } from '../utils/achievements';
 
 type ScriptKind = 'hiragana' | 'katakana' | 'kanji';
 
@@ -275,6 +276,7 @@ export const LetterTracing: React.FC<LetterTracingProps> = ({
         setHintText(`Great job! Completed "${activeChar}" in official stroke order.`);
         speakJapanese(activeChar);
         onLogStudyMinutes?.(2);
+        recordTracingAttempt();
       } else {
         setActiveStrokeIdx((i) => i + 1);
       }

@@ -17,6 +17,7 @@ import {
   Sparkles,
   Sun,
   Swords,
+  Trophy,
   User as UserIcon,
 } from 'lucide-react';
 import type {
@@ -32,6 +33,10 @@ import { CourseThumbnail } from '../CourseThumbnail';
 import { LearnLibrary, type LearnSubTab } from '../LearnLibrary';
 import { GamesHub, type GameKind } from '../GamesHub';
 import { JlptExamSimulator } from '../JlptExamSimulator';
+import { AchievementsView } from '../AchievementsView';
+import { HomeArticleCarousel } from '../HomeArticleCarousel';
+import { getTimeGreetingHiragana } from '../../utils/greeting';
+import { BrandLogoMark } from '../BrandLogoMark';
 import { UiCustomizerPanel } from '../UiCustomizerPanel';
 import {
   alignClass,
@@ -105,6 +110,8 @@ export const DesktopAppShell: React.FC<DesktopAppShellProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [learnInitialTab, setLearnInitialTab] = useState<LearnSubTab>('hub');
   const [learnNavNonce, setLearnNavNonce] = useState(0);
+  const [learnArticleId, setLearnArticleId] = useState<string | null>(null);
+  const [learnArticleNonce, setLearnArticleNonce] = useState(0);
   const [gameInitialKind, setGameInitialKind] = useState<GameKind>('hub');
   const [gameNavNonce, setGameNavNonce] = useState(0);
   const [customizerOpen, setCustomizerOpen] = useState(false);
@@ -133,9 +140,15 @@ export const DesktopAppShell: React.FC<DesktopAppShellProps> = ({
     onChangeTab(t);
   };
 
-  const openLearn = (tab: LearnSubTab = 'hub') => {
+  const openLearn = (tab: LearnSubTab = 'hub', articleId?: string) => {
     setLearnInitialTab(tab);
     setLearnNavNonce((n) => n + 1);
+    if (articleId) {
+      setLearnArticleId(articleId);
+      setLearnArticleNonce((n) => n + 1);
+    } else {
+      setLearnArticleId(null);
+    }
     navigate('learn');
   };
 
@@ -313,27 +326,19 @@ export const DesktopAppShell: React.FC<DesktopAppShellProps> = ({
 
             <div
               onClick={() => openGames('rpg')}
-              className="bg-[#11110E] rounded-2xl p-5 border border-zinc-950 hover:border-[#FFD21E] cursor-pointer transition-colors flex flex-col justify-between gap-3 text-white"
+              className="bg-white rounded-2xl p-5 border border-zinc-200 hover:border-zinc-900 cursor-pointer transition-colors flex flex-col justify-between gap-3"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-xs font-bold text-[#FFD21E]">NEW · Turn-Based Pixel RPG</div>
-                  <div className="text-base font-bold text-white mt-1 flex items-center gap-1.5">
-                    <Swords className="w-4 h-4 text-[#FFD21E]" />
-                    <span>Flash Rider RPG</span>
-                  </div>
-                  <p className="text-xs text-zinc-300 mt-1">
-                    Unlock Dual Kana Blades, forms &amp; N5 skills (火・水・川・木・風) by clearing lessons.
-                  </p>
+              <div>
+                <div className="text-xs font-bold text-amber-700">Turn-Based RPG</div>
+                <div className="text-base font-bold text-zinc-900 mt-1 flex items-center gap-1.5">
+                  <Swords className="w-4 h-4 text-zinc-800" />
+                  <span>Flash Rider RPG</span>
                 </div>
-                <img
-                  src="/assets/aistudio/image_787da845_2abbac01.jpg"
-                  alt="Flash Rider"
-                  referrerPolicy="no-referrer"
-                  className="w-12 h-14 rounded-xl bg-white object-contain object-top border border-[#FFD21E] shrink-0"
-                />
+                <p className="text-xs text-zinc-600 mt-1">
+                  Unlock Dual Kana Blades, forms &amp; N5 skills (火・水・川・木・風) by clearing lessons.
+                </p>
               </div>
-              <div className="text-xs font-bold text-[#FFD21E]">Play Quest →</div>
+              <div className="text-xs font-bold text-amber-700">Play Quest →</div>
             </div>
 
             <div
@@ -352,6 +357,32 @@ export const DesktopAppShell: React.FC<DesktopAppShellProps> = ({
               <div className="text-xs font-bold text-amber-700 tabular-nums">
                 {stats.quizzesCompleted} quizzes completed →
               </div>
+            </div>
+          </div>
+
+          {/* Second Row: Shogi & Auto-Sliding Japan Articles Carousel */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+            <div
+              onClick={() => openGames('shogi')}
+              className="bg-[#FAF4E8] rounded-2xl p-5 border border-amber-200 hover:border-zinc-900 cursor-pointer transition-colors flex flex-col justify-between gap-2"
+            >
+              <div>
+                <div className="text-xs font-semibold text-amber-800">Board Game · Full Tutorial</div>
+                <div className="text-base font-bold text-zinc-950 mt-1">
+                  Shogi <span className="jp-font text-amber-800">将棋</span>
+                </div>
+                <p className="text-xs text-zinc-600 mt-1">
+                  Papan 9×9 lawan AI, panduan 15 bidak, aturan Nifu &amp; latihan skakmat.
+                </p>
+              </div>
+              <div className="text-xs font-bold text-amber-800">Main Shogi →</div>
+            </div>
+
+            <div className="lg:col-span-2">
+              <HomeArticleCarousel
+                onOpenArticle={(id) => openLearn('articles', id)}
+                onViewAll={() => openLearn('articles')}
+              />
             </div>
           </div>
         </section>
@@ -560,8 +591,11 @@ export const DesktopAppShell: React.FC<DesktopAppShellProps> = ({
               )}
             </div>
             <div>
+              <div className="text-xs font-semibold text-zinc-500 jp-font">
+                {getTimeGreetingHiragana()}
+              </div>
               <h1 className="text-lg font-bold text-zinc-900">
-                {user ? user.displayName : 'Guest Learner'}
+                Hello, {user ? user.displayName : 'Guest Learner'}
               </h1>
               <p className="text-xs text-zinc-500">
                 {user
@@ -646,6 +680,27 @@ export const DesktopAppShell: React.FC<DesktopAppShellProps> = ({
             })}
           </div>
         </div>
+        <div className="flex items-center justify-between pt-2">
+          <button
+            type="button"
+            onClick={() =>
+              document.getElementById('desktop-profile-achievements')?.scrollIntoView({ behavior: 'smooth' })
+            }
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-950 text-[#FFD21E] text-xs font-extrabold hover:bg-zinc-800 transition-colors"
+          >
+            <Trophy className="w-4 h-4" />
+            <span>Achievements &amp; Badges</span>
+          </button>
+        </div>
+        <div id="desktop-profile-achievements">
+          <AchievementsView
+            stats={stats}
+            masteredKanji={masteredKanji}
+            completedLessons={completedLessons}
+            allCourses={allCourses}
+            layoutMode="desktop"
+          />
+        </div>
       </div>
     );
   };
@@ -684,8 +739,11 @@ export const DesktopAppShell: React.FC<DesktopAppShellProps> = ({
             masteredKanji={masteredKanji}
             onToggleMastered={onToggleMasteredKanji}
             onLogStudyMinutes={onLogStudyMinutes}
+            onOpenShogi={() => openGames('shogi')}
             initialSubTab={learnInitialTab}
             initialSubTabNonce={learnNavNonce}
+            initialArticleId={learnArticleId}
+            initialArticleNonce={learnArticleNonce}
             layoutMode="desktop"
           />
         </div>
@@ -732,50 +790,36 @@ export const DesktopAppShell: React.FC<DesktopAppShellProps> = ({
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF9F5]">
       {/* 3-Zone Top Bar Contract */}
-      <header className="bg-white border-b border-zinc-200 px-6 py-3.5 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-8">
+      <header className="bg-white border-b border-zinc-200 px-6 py-3 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => navigate('home')}
             className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-zinc-950 whitespace-nowrap shrink-0"
           >
-            <img
-              src="/assets/aistudio/image_ae216f88_3bf239f6.jpg"
-              alt="nihongoflash"
-              className="w-7 h-7 rounded-lg object-cover shadow-xs"
-            />
-            <span>nihongoflash</span>
+            <BrandLogoMark className="w-7 h-7 rounded-lg" />
+            <span>Nihongoflash</span>
           </button>
 
-          <nav className="flex items-center gap-6 text-sm font-medium text-zinc-600">
-            <button
-              type="button"
-              onClick={() => navigate('learn')}
-              className="hover:text-zinc-950 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-            >
-              Learn
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('mycourses')}
-              className="hover:text-zinc-950 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-            >
-              Courses
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('games')}
-              className="hover:text-zinc-950 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-            >
-              Games
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('exams')}
-              className="hover:text-zinc-950 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-            >
-              JLPT Exams
-            </button>
+          <nav className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            {sidebarLinks.map((item) => {
+              const active = activeTab === item.id && !openCourseId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigate(item.id)}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-[#FFD21E] text-zinc-950'
+                      : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </nav>
 
           <div className="shrink-0">
@@ -869,31 +913,8 @@ export const DesktopAppShell: React.FC<DesktopAppShellProps> = ({
         </div>
       </div>
 
-      {/* Main Sidebar + Content */}
-      <div className="flex-1 max-w-7xl w-full mx-auto flex">
-        <aside className="flex flex-col w-56 lg:w-60 shrink-0 p-4 gap-1.5 sticky top-14 h-[calc(100vh-3.5rem)]">
-          {sidebarLinks.map((item) => {
-            const active = activeTab === item.id && !openCourseId;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigate(item.id)}
-                className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-[#FFD21E] text-zinc-950'
-                    : 'text-zinc-600 hover:bg-white hover:text-zinc-950'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </aside>
-
-        <main className="flex-1 min-w-0 px-6 pt-5">{renderBody()}</main>
-      </div>
+      {/* Main Content (Full Clean Width) */}
+      <main className="flex-1 max-w-7xl w-full mx-auto min-w-0 px-6 pt-5">{renderBody()}</main>
       <UiCustomizerPanel
         open={customizerOpen}
         onClose={() => setCustomizerOpen(false)}

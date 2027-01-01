@@ -28,7 +28,9 @@ import { MobileAppShell, type MobileTab } from './components/mobile/MobileAppShe
 import { DesktopAppShell, type DesktopTab } from './components/desktop/DesktopAppShell';
 import { startSilentListeningPrefetch } from './utils/listeningAudioCache';
 import { FloatingTranslateBubble } from './components/FloatingTranslateBubble';
+import { AchievementToast } from './components/AchievementToast';
 import { STARTER_KANA_COURSE } from './data/kanaCourse';
+import { BrandLogoMark } from './components/BrandLogoMark';
 
 type WorkspaceMode = 'student' | 'studio';
 
@@ -323,13 +325,9 @@ function LMSApp() {
     <div className="min-h-screen bg-[#FFF7D6] flex flex-col">
       <header className="bg-white border-b border-zinc-200 px-6 py-3 flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-2.5">
-          <img
-            src="/assets/aistudio/image_ae216f88_3bf239f6.jpg"
-            alt="nihongoflash icon"
-            className="w-8 h-8 rounded-xl object-cover shadow-xs"
-          />
+          <BrandLogoMark className="w-8 h-8 rounded-xl" />
           <span className="text-base font-extrabold text-zinc-950 whitespace-nowrap shrink-0">
-            nihongoflash Mobile
+            Nihongoflash
           </span>
         </div>
 
@@ -489,6 +487,7 @@ function LMSApp() {
         {studentShell}
       </div>
       {!showSplash && !phonePreview && <FloatingTranslateBubble />}
+      <AchievementToast />
     </>
   );
 }

@@ -42,6 +42,9 @@ export const CUSTOM_OVERDRIVE_DARK_20_KINDS = [
   'orbital_mecha_drop',
   'volcanic_gaia_eruption',
   'astral_portal_armada',
+  'hands_of_nightmare',
+  'chain_of_prison_realm',
+  'water_refresh_jutsu',
 ] as const;
 
 export type CustomOverdriveDark20Kind = (typeof CUSTOM_OVERDRIVE_DARK_20_KINDS)[number];
@@ -1224,19 +1227,364 @@ export function renderCustomOverdriveDark20({
       break;
     }
 
-    // 20. ASTRAL PORTAL ARMADA (6 warp gates overhead launching railgun salvo)
+    // 20. ASTRAL PORTAL ARMADA (20 warp gates encircling the arena except rider's spot!)
     case 'astral_portal_armada': {
       drawBackdrop(ctx, '#020617', '#1E3A8A', '#312E81', '#020617', '#38BDF8');
       drawActors();
-      for (let i = 0; i < 6; i++) {
-        const px = 90 + i * 92;
-        const py = 58 + (i % 2) * 32;
-        drawRunicPortal(ctx, px, py, 26, 36, t + i * 0.7, clamp01((p - 0.1 - i * 0.04) * 4));
-        if (p > 0.36 + i * 0.05) {
-          drawCinematicBeam(ctx, px, py, enemyX, enemyY - 38, 12, '#1D4ED8', '#38BDF8', '#FFFFFF', t + i);
+      const portalSpots: [number, number, number][] = [
+        [68, 44, 22], [134, 34, 24], [202, 42, 22], [272, 32, 25], [340, 44, 23],
+        [412, 34, 24], [482, 42, 22], [552, 36, 25], [608, 62, 21], [54, 108, 22],
+        [182, 92, 23], [250, 82, 24], [318, 94, 24], [386, 82, 23], [456, 92, 22],
+        [528, 86, 24], [596, 118, 22], [228, 146, 21], [304, 142, 22], [592, 182, 20],
+      ];
+      portalSpots.forEach(([px, py, pr], i) => {
+        const openAt = 0.06 + i * 0.018;
+        const gateAlpha = clamp01((p - openAt) * 4.5);
+        if (gateAlpha <= 0.01) return;
+        drawRunicPortal(ctx, px, py, pr * 0.88, pr * 1.25, t + i * 0.45, gateAlpha);
+        if (p > 0.34 + i * 0.016) {
+          drawCinematicBeam(
+            ctx,
+            px,
+            py,
+            enemyX + ((i % 3) - 1) * 14,
+            enemyY - 36 + ((i % 4) - 1.5) * 10,
+            7 + (i % 3) * 2.5,
+            '#1D4ED8',
+            i % 3 === 0 ? '#E879F9' : '#38BDF8',
+            '#FFFFFF',
+            t + i * 0.7
+          );
+        }
+      });
+      if (p > 0.74 && p < 0.82) drawFlash(ctx, '#F0ABFC', 0.72);
+      break;
+    }
+
+    // 21. HANDS OF NIGHTMARE (9 circling portals, 3D-shaded purple spectral hands, tactical grid floor, dark-purple speed-line sky!)
+    case 'hands_of_nightmare': {
+      // Rich dark-purple / black / soft-purple sky gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, HD_CH);
+      sky.addColorStop(0, '#090114');
+      sky.addColorStop(0.45, '#1E0836');
+      sky.addColorStop(0.75, '#3B1166');
+      sky.addColorStop(1, '#120321');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, HD_CW, HD_CH);
+
+      // Perspective square tactical grid floor underneath
+      ctx.save();
+      ctx.fillStyle = '#0D021A';
+      ctx.fillRect(0, HD_GROUND_Y, HD_CW, HD_CH - HD_GROUND_Y);
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.38)';
+      ctx.lineWidth = 1.4;
+      for (let row = 0; row <= 6; row++) {
+        const gy = HD_GROUND_Y + Math.pow(row / 6, 1.35) * (HD_CH - HD_GROUND_Y);
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(HD_CW, gy);
+        ctx.stroke();
+      }
+      for (let col = -9; col <= 9; col++) {
+        ctx.beginPath();
+        ctx.moveTo(HD_CW / 2 + col * 24, HD_GROUND_Y);
+        ctx.lineTo(HD_CW / 2 + col * 72, HD_CH);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // High-speed diagonal anime speed-line streaks across sky
+      ctx.save();
+      for (let s = 0; s < 26; s++) {
+        const sy = (s * 17 + (t * 240) % 240) % HD_GROUND_Y;
+        const sx = ((s * 97 - t * 620) % (HD_CW + 180) + (HD_CW + 180)) % (HD_CW + 180) - 90;
+        const len = 60 + (s % 4) * 35;
+        ctx.strokeStyle = s % 3 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(192,132,252,0.24)';
+        ctx.lineWidth = s % 4 === 0 ? 2.4 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + len, sy - 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Draw Rider & Enemy
+      const cx = enemyX + 10;
+      const cy = enemyY - 38;
+      drawActors(riderX - 24, riderY, enemyX + 10, enemyY, 1.38, 1.95);
+
+      // 9 circling dimensional portals unleashing 3D-shaded purple/white spectral hands one by one!
+      const drawNightmareHand = (
+        ox: number,
+        oy: number,
+        tx: number,
+        ty: number,
+        prog: number
+      ) => {
+        if (prog <= 0.02) return;
+        const ang = Math.atan2(ty - oy, tx - ox);
+        const reach = Math.hypot(tx - ox, ty - oy) * easeOutCubic(Math.min(1, prog));
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(ang);
+
+        // Glowing white radial energy burst at portal mouth
+        const burstGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 28);
+        burstGrad.addColorStop(0, 'rgba(255,255,255,0.9)');
+        burstGrad.addColorStop(0.5, 'rgba(168,85,247,0.55)');
+        burstGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = burstGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3D-shaded muscular spectral forearm + palm silhouette
+        const armGrad = ctx.createLinearGradient(0, -14, 0, 14);
+        armGrad.addColorStop(0, '#FFFFFF');
+        armGrad.addColorStop(0.28, '#C084FC');
+        armGrad.addColorStop(0.68, '#6B21A8');
+        armGrad.addColorStop(1, '#1E0836');
+        ctx.shadowColor = '#E9D5FF';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = armGrad;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.quadraticCurveTo(reach * 0.45, -14, Math.max(8, reach - 20), -11);
+        ctx.lineTo(reach - 10, -19);
+        ctx.lineTo(reach + 10, -14);
+        ctx.lineTo(reach - 2, -6);
+        ctx.lineTo(reach + 14, -2);
+        ctx.lineTo(reach, 4);
+        ctx.lineTo(reach + 11, 10);
+        ctx.lineTo(reach - 4, 11);
+        ctx.lineTo(reach - 12, 18);
+        ctx.lineTo(Math.max(8, reach - 20), 11);
+        ctx.quadraticCurveTo(reach * 0.45, 13, 0, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp dark shadow contour veins inside arm for 3D muscle volume
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(30, 8, 54, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(8, 2);
+        ctx.quadraticCurveTo(reach * 0.5, 6, Math.max(10, reach - 24), 3);
+        ctx.stroke();
+
+        ctx.restore();
+      };
+
+      const totalHands = 9;
+      for (let i = 0; i < totalHands; i++) {
+        const theta = -Math.PI * 0.96 + (i / (totalHands - 1)) * Math.PI * 1.56;
+        const radX = 112 + (i % 2) * 14;
+        const radY = 92 + (i % 3) * 10;
+        const px = Math.min(HD_CW - 34, Math.max(34, cx + Math.cos(theta) * radX));
+        const py = Math.min(HD_GROUND_Y - 14, Math.max(30, cy + Math.sin(theta) * radY));
+        const openAlpha = clamp01((p - 0.08 - i * 0.035) * 4.5);
+        drawRunicPortal(ctx, px, py, 21, 31, t + i * 0.65, openAlpha);
+        const attackProg = (p - 0.28 - i * 0.055) * 4.2;
+        if (attackProg > 0) {
+          drawNightmareHand(px, py, cx, cy, Math.min(1.06, attackProg));
         }
       }
-      if (p > 0.76 && p < 0.82) drawFlash(ctx, '#F0ABFC', 0.75);
+
+      if (p > 0.76 && p < 0.84) drawFlash(ctx, '#E9D5FF', 0.8);
+      break;
+    }
+
+    // 22. CHAIN OF PRISON REALM (Spinning arcane hexagram + triple tomoe circle with heavy 3D metallic chains shackling the foe!)
+    case 'chain_of_prison_realm': {
+      drawBackdrop(ctx, '#090414', '#1E1B4B', '#3B0764', '#090414', '#C084FC');
+      const cx = enemyX + 6;
+      const cy = enemyY - 40;
+
+      // Ground perspective seal circle beneath target
+      ctx.save();
+      ctx.translate(cx, HD_GROUND_Y + 4);
+      ctx.scale(1, 0.26);
+      ctx.rotate(-t * 1.4);
+      const sealAlpha = clamp01(p * 3.5);
+      ctx.globalAlpha = sealAlpha * 0.88;
+      ctx.strokeStyle = '#E9D5FF';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 128, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 108, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      drawActors(riderX - 24, riderY, enemyX + 6, enemyY, 1.38, 1.95);
+
+      // Vertical spinning magic circle framing the target (hexagram + runes + central tomoe!)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.globalAlpha = clamp01((p - 0.06) * 3.5);
+      const r = lerp(142, 92, easeOutCubic(clamp01((p - 0.1) * 1.6)));
+      ctx.shadowColor = '#C084FC';
+      ctx.shadowBlur = 16;
+
+      // Outer double ring
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#E9D5FF';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.84, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Spinning hexagram (two interlocked triangles)
+      ctx.save();
+      ctx.rotate(t * 1.15);
+      ctx.strokeStyle = '#F5F3FF';
+      ctx.lineWidth = 2.6;
+      for (let tri = 0; tri < 2; tri++) {
+        ctx.beginPath();
+        for (let k = 0; k < 3; k++) {
+          const a = (k * Math.PI * 2) / 3 + (tri * Math.PI) / 3;
+          const vx = Math.cos(a) * r * 0.84;
+          const vy = Math.sin(a) * r * 0.84;
+          if (k === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+
+      // Triple glowing white tomoe swirl at center
+      ctx.fillStyle = '#FFFFFF';
+      for (let m = 0; m < 3; m++) {
+        ctx.save();
+        ctx.rotate((m * Math.PI * 2) / 3 - t * 2.2);
+        ctx.beginPath();
+        ctx.arc(r * 0.2, 0, r * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(r * 0.14, r * 0.1, r * 0.16, 0, Math.PI * 0.9);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Heavy 3D metallic chains snapping inward from all 6 hexagram vertices!
+      const chainSnap = easeOutCubic(clamp01((p - 0.28) * 2.8));
+      if (chainSnap > 0.02) {
+        const drawChain = (x1: number, y1: number, x2: number, y2: number) => {
+          const links = 7;
+          const ang = Math.atan2(y2 - y1, x2 - x1);
+          for (let li = 0; li <= links; li++) {
+            const f = (li / links) * chainSnap;
+            const lx = lerp(x1, x2, f);
+            const ly = lerp(y1, y2, f);
+            ctx.save();
+            ctx.translate(lx, ly);
+            ctx.rotate(ang);
+            ctx.fillStyle = li % 2 === 0 ? '#E2E8F0' : '#475569';
+            ctx.strokeStyle = '#09090B';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 8, li % 2 === 0 ? 4.5 : 3.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        };
+        for (let ci = 0; ci < 6; ci++) {
+          const a = (ci * Math.PI * 2) / 6 + 0.35;
+          drawChain(Math.cos(a) * r, Math.sin(a) * r, Math.cos(a) * 10, Math.sin(a) * 10);
+        }
+      }
+
+      ctx.restore();
+      if (p > 0.68 && p < 0.76) drawFlash(ctx, '#E9D5FF', 0.76);
+      break;
+    }
+
+    // 23. WATER REFRESH (Ninja Saga inspired healing sphere with waves, glowing bubbles & star sparkles!)
+    case 'water_refresh_jutsu': {
+      drawBackdrop(ctx, '#082F49', '#0369A1', '#0C4A6E', '#042F2E', '#7DD3FC');
+      drawActors(riderX, riderY, enemyX + 18, enemyY, 1.48, 1.85);
+
+      const cx = riderX;
+      const cy = riderY - 40;
+      const sphereR = lerp(24, 72, easeOutCubic(clamp01(p * 2.4)));
+      const alpha = p < 0.85 ? 1 : clamp01((1 - p) * 6.5);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // Glowing outer water sphere
+      const wg = ctx.createRadialGradient(cx - 18, cy - 22, 8, cx, cy, sphereR);
+      wg.addColorStop(0, 'rgba(224,242,254,0.72)');
+      wg.addColorStop(0.55, 'rgba(56,189,248,0.42)');
+      wg.addColorStop(0.85, 'rgba(2,132,199,0.58)');
+      wg.addColorStop(1, 'rgba(255,255,255,0.92)');
+      ctx.fillStyle = wg;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, sphereR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rising swirling water wave ribbon at base
+      ctx.fillStyle = 'rgba(186,230,253,0.78)';
+      ctx.beginPath();
+      ctx.moveTo(cx - sphereR * 1.15, cy + 30);
+      ctx.quadraticCurveTo(cx - 20, cy + 4 + Math.sin(t * 7) * 10, cx + 10, cy + 24);
+      ctx.quadraticCurveTo(cx + 42, cy + 42 + Math.cos(t * 7) * 8, cx + sphereR * 1.15, cy + 12);
+      ctx.lineTo(cx + sphereR * 0.9, cy + 48);
+      ctx.lineTo(cx - sphereR * 0.9, cy + 48);
+      ctx.closePath();
+      ctx.fill();
+
+      // Floating specular water bubbles & 4-point sparkles
+      for (let i = 0; i < 8; i++) {
+        const ang = t * 1.9 + (i * Math.PI * 2) / 8;
+        const bx = cx + Math.cos(ang) * (sphereR * 0.72);
+        const by = cy + Math.sin(ang * 1.2) * (sphereR * 0.56);
+        const br = i % 2 === 0 ? 9 : 6;
+        ctx.fillStyle = 'rgba(56,189,248,0.85)';
+        ctx.strokeStyle = '#E0F2FE';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(bx - br * 0.3, by - br * 0.3, br * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let k = 0; k < 4; k++) {
+        const sx = cx + Math.cos(t * 2.5 + k * 1.6) * 44;
+        const sy = cy + Math.sin(t * 2.1 + k * 1.9) * 42;
+        const sr = 8 + Math.sin(t * 10 + k) * 3;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - sr * 1.5);
+        ctx.lineTo(sx + sr * 0.35, sy - sr * 0.35);
+        ctx.lineTo(sx + sr * 1.5, sy);
+        ctx.lineTo(sx + sr * 0.35, sy + sr * 0.35);
+        ctx.lineTo(sx, sy + sr * 1.5);
+        ctx.lineTo(sx - sr * 0.35, sy + sr * 0.35);
+        ctx.lineTo(sx - sr * 1.5, sy);
+        ctx.lineTo(sx - sr * 0.35, sy - sr * 0.35);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (p > 0.52 && p < 0.6) drawFlash(ctx, '#E0F2FE', 0.62);
       break;
     }
   }

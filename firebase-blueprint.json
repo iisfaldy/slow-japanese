@@ -136,6 +136,22 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["mediaId", "lessonId", "courseId", "authorId", "mediaType", "sourceType", "title", "url", "createdAt"]
+    },
+    "ArticleComment": {
+      "title": "ArticleComment",
+      "description": "Anonymous reader comment on a Japan article requiring admin approval before appearing publicly.",
+      "type": "object",
+      "properties": {
+        "commentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "articleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "articleTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "authorAlias": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["commentId", "articleId", "articleTitle", "authorAlias", "body", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -174,6 +190,10 @@
     "/courses/{courseId}/lessons/{lessonId}/media/{mediaId}": {
       "schema": { "$ref": "#/entities/LessonMedia" },
       "description": "Videos, images, and documents attached to a lesson."
+    },
+    "/articleComments/{commentId}": {
+      "schema": { "$ref": "#/entities/ArticleComment" },
+      "description": "Anonymous article comments moderated by admin (only approved comments are publicly readable)."
     }
   }
 }

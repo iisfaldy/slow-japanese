@@ -4,13 +4,10 @@ import {
   BookOpen,
   Camera,
   Check,
-  Layers,
-  MapPin,
   Palette,
   PenTool,
   Search,
   Sparkles,
-  User,
   Volume2,
   X,
 } from 'lucide-react';
@@ -36,6 +33,8 @@ import { LetterTracing } from './LetterTracing';
 import { VocabGrammarLibrary } from './VocabGrammarLibrary';
 import { JapaneseRomajiGuessGame } from './JapaneseRomajiGuessGame';
 import { PixelKanjiFlashcards } from './PixelKanjiFlashcards';
+import { ArticlesLibrary } from './ArticlesLibrary';
+import { recordLibraryToolUsed } from '../utils/achievements';
 import {
   getScheduleGroupLabel,
   getTodayScheduleGroup,
@@ -64,7 +63,8 @@ export type LearnSubTab =
   | 'dictionary'
   | 'names'
   | 'prefectures'
-  | 'pixel_cards';
+  | 'pixel_cards'
+  | 'articles';
 
 interface TracingReturnTarget {
   tab: Exclude<LearnSubTab, 'tracing'>;
@@ -76,8 +76,11 @@ interface LearnLibraryProps {
   masteredKanji: string[];
   onToggleMastered: (kanji: string, level: JlptLevel) => void;
   onLogStudyMinutes: (mins: number) => void;
+  onOpenShogi?: () => void;
   initialSubTab?: LearnSubTab;
   initialSubTabNonce?: number;
+  initialArticleId?: string | null;
+  initialArticleNonce?: number;
   layoutMode?: 'mobile' | 'desktop';
 }
 
@@ -145,12 +148,63 @@ const DictionaryHubIcon: React.FC = () => (
   </svg>
 );
 
+const NamesHubIcon: React.FC = () => (
+  <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-xs">
+    <rect x="13" y="18" width="54" height="44" rx="11" fill="#FFFFFF" stroke="#18181B" strokeWidth="2.5" />
+    <rect x="13" y="18" width="54" height="14" rx="7" fill="#FFD21E" stroke="#18181B" strokeWidth="2.5" />
+    <text x="40" y="47" textAnchor="middle" dominantBaseline="central" fontSize="22" fontWeight="800" fill="#18181B">
+      名
+    </text>
+    <circle cx="25" cy="25" r="2.8" fill="#18181B" />
+    <rect x="32" y="23.5" width="22" height="3.2" rx="1.6" fill="#18181B" />
+  </svg>
+);
+
+const PrefecturesHubIcon: React.FC = () => (
+  <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-xs">
+    <rect x="14" y="14" width="52" height="52" rx="13" fill="#FFFFFF" stroke="#18181B" strokeWidth="2.5" />
+    <path d="M40 20 C31 20 25 26.5 25 34.5 C25 45 40 60 40 60 C40 60 55 45 55 34.5 C55 26.5 49 20 40 20 Z" fill="#FFD21E" stroke="#18181B" strokeWidth="2.4" strokeLinejoin="round" />
+    <circle cx="40" cy="34.5" r="9" fill="#FFFFFF" stroke="#18181B" strokeWidth="2" />
+    <text x="40" y="35.5" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="800" fill="#18181B">
+      県
+    </text>
+  </svg>
+);
+
+const PixelCardsHubIcon: React.FC = () => (
+  <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-xs">
+    <rect x="12" y="18" width="44" height="48" rx="10" fill="#FFD21E" stroke="#18181B" strokeWidth="2.5" />
+    <rect x="24" y="14" width="44" height="48" rx="10" fill="#FFFFFF" stroke="#18181B" strokeWidth="2.5" />
+    <rect x="30" y="20" width="32" height="24" rx="5" fill="#FFF7D6" stroke="#F59E0B" strokeWidth="1.8" />
+    <text x="46" y="33" textAnchor="middle" dominantBaseline="central" fontSize="18" fontWeight="800" fill="#18181B">
+      絵
+    </text>
+    <rect x="32" y="50" width="28" height="4" rx="2" fill="#18181B" />
+  </svg>
+);
+
+const ArticlesHubIcon: React.FC = () => (
+  <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-xs">
+    <rect x="14" y="13" width="52" height="54" rx="10" fill="#FFFFFF" stroke="#18181B" strokeWidth="2.5" />
+    <rect x="22" y="21" width="36" height="14" rx="4" fill="#FFD21E" stroke="#18181B" strokeWidth="2" />
+    <text x="40" y="28.5" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="800" fill="#18181B">
+      記
+    </text>
+    <rect x="22" y="42" width="36" height="4" rx="2" fill="#18181B" />
+    <rect x="22" y="50" width="28" height="4" rx="2" fill="#A1A1AA" />
+    <rect x="22" y="57" width="20" height="3.5" rx="1.75" fill="#D4D4D8" />
+  </svg>
+);
+
 export const LearnLibrary: React.FC<LearnLibraryProps> = ({
   masteredKanji,
   onToggleMastered,
   onLogStudyMinutes,
+  onOpenShogi,
   initialSubTab = 'hub',
   initialSubTabNonce = 0,
+  initialArticleId = null,
+  initialArticleNonce = 0,
   layoutMode = 'desktop',
 }) => {
   const isMobile = layoutMode === 'mobile';
@@ -204,6 +258,12 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
       setFinderReturnToKanji(false);
     }
   }, [initialSubTab, initialSubTabNonce]);
+
+  useEffect(() => {
+    if (subTab !== 'hub') {
+      recordLibraryToolUsed(subTab);
+    }
+  }, [subTab]);
 
   useEffect(() => {
     if (subTab === 'hiragana') {
@@ -1117,6 +1177,10 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
     const finderVis = getCardVisual('learn_finder');
     const tracingVis = getCardVisual('learn_tracing');
     const dictVis = getCardVisual('learn_dictionary');
+    const namesVis = getCardVisual('learn_names');
+    const prefecturesVis = getCardVisual('learn_prefectures');
+    const pixelCardsVis = getCardVisual('learn_pixel_cards');
+    const articlesVis = getCardVisual('learn_articles');
 
     const iconBoxStyle = (vis: ReturnType<typeof getCardVisual>): React.CSSProperties =>
       vis.hasImage
@@ -1314,7 +1378,7 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('dictionary')}
-            className="relative col-span-2 lg:col-span-2 text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-row items-center gap-4 transition-all shadow-xs active:scale-[0.98]"
+            className="relative text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-col justify-between gap-3 transition-all shadow-xs active:scale-[0.98]"
           >
             {dictVis.showBadge && (
               <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
@@ -1322,7 +1386,7 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
               </div>
             )}
             <div
-              className="relative w-24 h-24 rounded-2xl flex items-center justify-center shrink-0 overflow-hidden border border-black/5"
+              className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-black/5"
               style={iconBoxStyle(dictVis)}
             >
               {dictVis.hasImage && <div className="absolute inset-0 bg-black/20" />}
@@ -1330,18 +1394,15 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
                 <DictionaryHubIcon />
               </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-100 text-violet-900 text-[10px] font-extrabold mb-1">
-                <span>OpenJLPT + KanjiAPI.dev</span>
+            <div>
+              <div className="font-extrabold text-sm text-zinc-950 leading-snug">
+                Word &amp; Grammar Library
               </div>
-              <div className="font-extrabold text-sm sm:text-base text-zinc-950 leading-snug">
-                Word, Jukugo & Grammar Library
-              </div>
-              <div className="text-[11px] sm:text-xs text-zinc-500 mt-0.5 leading-snug">
-                Search 7,811 words (N5–N1), live Jukugo compounds like 徐行, and 526 grammar points with sentences
+              <div className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+                7,811 words (N5–N1), Jukugo &amp; 526 grammar points
               </div>
               <div className="text-[11px] font-bold mt-2" style={{ color: dictVis.accentColor }}>
-                Browse Full Dictionary →
+                Browse Dictionary →
               </div>
             </div>
           </button>
@@ -1351,13 +1412,18 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
             onClick={() => setSubTab('names')}
             className="relative text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-col justify-between gap-3 transition-all shadow-xs active:scale-[0.98]"
           >
-            <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
-              <NewStarburstBadge label="GAME" bgColor="#0EA5E9" />
-            </div>
-            <div className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-sky-200 bg-gradient-to-br from-sky-100 via-blue-50 to-indigo-100">
-              <div className="flex flex-col items-center gap-1">
-                <User className="w-8 h-8 text-sky-700" />
-                <span className="jp-font text-sm font-black text-sky-900">田中・佐藤</span>
+            {namesVis.showBadge && (
+              <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
+                <NewStarburstBadge label={namesVis.badgeText} bgColor={namesVis.badgeColor} />
+              </div>
+            )}
+            <div
+              className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-black/5"
+              style={iconBoxStyle(namesVis)}
+            >
+              {namesVis.hasImage && <div className="absolute inset-0 bg-black/20" />}
+              <div className="relative z-10 drop-shadow-sm">
+                <NamesHubIcon />
               </div>
             </div>
             <div>
@@ -1365,9 +1431,9 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
                 Tebak Nama Jepang
               </div>
               <div className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
-                40 nama marga, laki-laki & perempuan (ketik romaji)
+                40 nama marga, laki-laki &amp; perempuan (romaji)
               </div>
-              <div className="text-[11px] font-bold mt-2 text-sky-700">
+              <div className="text-[11px] font-bold mt-2" style={{ color: namesVis.accentColor }}>
                 Mainkan Kuis →
               </div>
             </div>
@@ -1378,13 +1444,18 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
             onClick={() => setSubTab('prefectures')}
             className="relative text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-col justify-between gap-3 transition-all shadow-xs active:scale-[0.98]"
           >
-            <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
-              <NewStarburstBadge label="GAME" bgColor="#10B981" />
-            </div>
-            <div className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-emerald-200 bg-gradient-to-br from-emerald-100 via-teal-50 to-cyan-100">
-              <div className="flex flex-col items-center gap-1">
-                <MapPin className="w-8 h-8 text-emerald-700" />
-                <span className="jp-font text-sm font-black text-emerald-900">北海道・京都</span>
+            {prefecturesVis.showBadge && (
+              <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
+                <NewStarburstBadge label={prefecturesVis.badgeText} bgColor={prefecturesVis.badgeColor} />
+              </div>
+            )}
+            <div
+              className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-black/5"
+              style={iconBoxStyle(prefecturesVis)}
+            >
+              {prefecturesVis.hasImage && <div className="absolute inset-0 bg-black/20" />}
+              <div className="relative z-10 drop-shadow-sm">
+                <PrefecturesHubIcon />
               </div>
             </div>
             <div>
@@ -1392,9 +1463,9 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
                 Tebak Prefektur Jepang
               </div>
               <div className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
-                47 prefektur lengkap dari Hokkaido sampai Okinawa (romaji)
+                47 prefektur lengkap Hokkaido sampai Okinawa
               </div>
-              <div className="text-[11px] font-bold mt-2 text-emerald-700">
+              <div className="text-[11px] font-bold mt-2" style={{ color: prefecturesVis.accentColor }}>
                 Mainkan Kuis →
               </div>
             </div>
@@ -1403,27 +1474,63 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('pixel_cards')}
-            className="relative col-span-2 lg:col-span-2 text-left rounded-3xl bg-[#0F172A] border-2 border-zinc-950 hover:border-[#FFD21E] p-4 flex flex-row items-center gap-4 transition-all shadow-xs active:scale-[0.98] text-white"
+            className="relative text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-col justify-between gap-3 transition-all shadow-xs active:scale-[0.98]"
           >
-            <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
-              <NewStarburstBadge label="NEW" bgColor="#F59E0B" />
-            </div>
-            <div className="relative w-24 h-24 rounded-2xl flex flex-col items-center justify-center shrink-0 overflow-hidden border-2 border-[#FACC15] bg-gradient-to-b from-sky-700 via-slate-800 to-amber-900">
-              <Layers className="w-8 h-8 text-[#FFD21E]" />
-              <span className="jp-font text-[11px] font-black text-white mt-1">火山・海</span>
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-[#FFD21E] text-[10px] font-extrabold mb-1 border border-amber-400/30">
-                <span>10 Tema · 60 Kartu Pixel Art</span>
+            {pixelCardsVis.showBadge && (
+              <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
+                <NewStarburstBadge label={pixelCardsVis.badgeText} bgColor={pixelCardsVis.badgeColor} />
               </div>
-              <div className="font-extrabold text-sm sm:text-base text-white leading-snug">
+            )}
+            <div
+              className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-black/5"
+              style={iconBoxStyle(pixelCardsVis)}
+            >
+              {pixelCardsVis.hasImage && <div className="absolute inset-0 bg-black/20" />}
+              <div className="relative z-10 drop-shadow-sm">
+                <PixelCardsHubIcon />
+              </div>
+            </div>
+            <div>
+              <div className="font-extrabold text-sm text-zinc-950 leading-snug">
                 Pixel Kanji Flashcards
               </div>
-              <div className="text-[11px] sm:text-xs text-slate-300 mt-0.5 leading-snug">
-                Kartu bergaya pixelated dengan latar scene penuh: Otomotif, Tempat Umum, Rumah, Cuaca, Musim, Makanan & lainnya
+              <div className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+                10 tema &amp; 60 kartu kanji bergaya pixel art
               </div>
-              <div className="text-[11px] font-bold mt-2 text-[#FFD21E]">
+              <div className="text-[11px] font-bold mt-2" style={{ color: pixelCardsVis.accentColor }}>
                 Buka Koleksi Kartu →
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab('articles')}
+            className="relative text-left rounded-3xl bg-white border border-zinc-200 hover:border-zinc-950 p-4 flex flex-col justify-between gap-3 transition-all shadow-xs active:scale-[0.98]"
+          >
+            {articlesVis.showBadge && (
+              <div className="pointer-events-none absolute -top-2.5 -left-2.5 z-10">
+                <NewStarburstBadge label={articlesVis.badgeText} bgColor={articlesVis.badgeColor} />
+              </div>
+            )}
+            <div
+              className="relative w-full h-24 rounded-2xl flex items-center justify-center overflow-hidden border border-black/5"
+              style={iconBoxStyle(articlesVis)}
+            >
+              {articlesVis.hasImage && <div className="absolute inset-0 bg-black/20" />}
+              <div className="relative z-10 drop-shadow-sm">
+                <ArticlesHubIcon />
+              </div>
+            </div>
+            <div>
+              <div className="font-extrabold text-sm text-zinc-950 leading-snug">
+                Artikel &amp; Wawasan Jepang
+              </div>
+              <div className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+                61 panduan visa, magang, SSW, budaya &amp; hobi
+              </div>
+              <div className="text-[11px] font-bold mt-2" style={{ color: articlesVis.accentColor }}>
+                Baca Artikel →
               </div>
             </div>
           </button>
@@ -1688,6 +1795,27 @@ export const LearnLibrary: React.FC<LearnLibraryProps> = ({
           onBack={handleBackFromTracing}
           backLabel={tracingBackLabel}
         />
+      )}
+
+      {subTab === 'articles' && (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setSubTab('hub')}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-xs font-bold text-zinc-900 flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Library</span>
+            </button>
+          </div>
+          <ArticlesLibrary
+            onOpenShogi={onOpenShogi}
+            layoutMode={layoutMode}
+            initialArticleId={initialArticleId}
+            initialArticleNonce={initialArticleNonce}
+          />
+        </>
       )}
     </div>
   );
